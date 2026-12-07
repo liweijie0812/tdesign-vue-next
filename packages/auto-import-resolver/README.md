@@ -18,7 +18,7 @@
 
 `@tdesign-vue-next/auto-import-resolver` 是 [unplugin-vue-components](https://github.com/unplugin/unplugin-vue-components) 的一个解析器，用于实现 TDesign 按需引入。
 
-### 特性
+### 特性1
 
 - 支持 `Vite`, `Webpack`, `Rspack`, `Vue CLI`, `Rollup`, `esbuild` 等
 
