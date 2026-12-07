@@ -1,6 +1,7 @@
 import {
   computed,
   defineComponent,
+  h,
   inject,
   nextTick,
   onBeforeUnmount,
@@ -49,13 +50,21 @@ import {
   SuccessListType,
   useCLASSNAMES,
   ValidateStatus,
-} from './consts';
+} from './constants';
 
 import { useConfig, useTNodeJSX, useGlobalIcon, usePrefixClass } from '@tdesign/shared-hooks';
 import { getFormItemClassName } from './utils';
 import { template } from '@tdesign/common-js/utils/stringTemplate';
 
 export type FormItemValidateResult<T extends Data = Data> = { [key in keyof T]: boolean | AllValidateResult[] };
+
+/**
+ * 判断规则是否匹配当前校验触发方式，任一侧为 `all` 时均匹配。
+ * @param ruleTrigger 规则配置的触发方式，默认为 `change`
+ * @param validateTrigger 当前实际执行校验的触发方式
+ */
+const isTriggerMatched = (ruleTrigger: ValidateTriggerType = 'change', validateTrigger: ValidateTriggerType) =>
+  ruleTrigger === 'all' || validateTrigger === 'all' || ruleTrigger === validateTrigger;
 
 export default defineComponent({
   name: 'TFormItem',
@@ -130,11 +139,7 @@ export default defineComponent({
 
     /** Suffix Icon */
     const getDefaultIcon = (): VNode => {
-      const resultIcon = (Icon: GlobalIconType) => (
-        <span class={CLASS_NAMES.value.status}>
-          <Icon />
-        </span>
-      );
+      const resultIcon = (Icon: GlobalIconType) => <span class={CLASS_NAMES.value.status}>{h(Icon)}</span>;
       const list = errorList.value;
       if (verifyStatus.value === ValidateStatus.SUCCESS) {
         return resultIcon(CheckCircleFilledIcon);
@@ -196,8 +201,11 @@ export default defineComponent({
     const verifyStatus = ref(ValidateStatus.TO_BE_VALIDATED);
     const resetValidating = ref(false);
     const needResetField = ref(false);
+    // A clearValidate call invalidates validations that are still awaiting their result.
+    let validationResetVersion = 0;
 
-    const resetHandler = () => {
+    const resetHandler = (invalidatePendingValidation = true) => {
+      if (invalidatePendingValidation) validationResetVersion += 1;
       needResetField.value = false;
       errorList.value = [];
       successList.value = [];
@@ -227,7 +235,7 @@ export default defineComponent({
       if (resetValidating.value) {
         needResetField.value = true;
       } else {
-        resetHandler();
+        resetHandler(false);
       }
     };
 
@@ -247,15 +255,12 @@ export default defineComponent({
         resultList: [],
         allowSetValue: false,
       };
-      result.rules =
-        trigger === 'all'
-          ? innerRules.value
-          : innerRules.value.filter((item) => (item.trigger || 'change') === trigger);
+      result.rules = innerRules.value.filter((item) => isTriggerMatched(item.trigger, trigger));
       if (innerRules.value.length && !result.rules?.length) {
         return result;
       }
       result.allowSetValue = true;
-      result.resultList = await validate(value.value, result.rules);
+      result.resultList = await validate(value.value, result.rules, { formData: form?.data, name: props.name });
       result.errorList = result.resultList
         .filter((item) => item.result !== true)
         .map((item: ErrorListType) => {
@@ -284,6 +289,7 @@ export default defineComponent({
       trigger: ValidateTriggerType,
       showErrorMessage?: boolean,
     ): Promise<FormItemValidateResult<T>> => {
+      const resetVersion = validationResetVersion;
       resetValidating.value = true;
       // undefined | boolean
       freeShowErrorMessage.value = showErrorMessage;
@@ -295,17 +301,19 @@ export default defineComponent({
         allowSetValue,
       } = await analysisValidateResult(trigger);
 
-      if (allowSetValue) {
-        successList.value = innerSuccessList;
-        errorList.value = innerErrorList;
-      }
-      // 根据校验结果设置校验状态
-      if (rules.length) {
-        verifyStatus.value = innerErrorList.length ? ValidateStatus.FAIL : ValidateStatus.SUCCESS;
-      }
-      // 重置处理
-      if (needResetField.value) {
-        resetHandler();
+      if (resetVersion === validationResetVersion) {
+        if (allowSetValue) {
+          successList.value = innerSuccessList;
+          errorList.value = innerErrorList;
+        }
+        // 根据校验结果设置校验状态
+        if (rules.length) {
+          verifyStatus.value = innerErrorList.length ? ValidateStatus.FAIL : ValidateStatus.SUCCESS;
+        }
+        // 重置处理
+        if (needResetField.value) {
+          resetHandler(false);
+        }
       }
       resetValidating.value = false;
 
@@ -358,12 +366,18 @@ export default defineComponent({
       setValidateMessage,
     });
 
+    const formItemRef = ref<HTMLElement>(null);
+    let unregisterFormItem: () => void;
+
     onMounted(() => {
       initialValue.value = cloneDeep(value.value);
       form?.children.push(context);
+      // 末位样式属于布局逻辑，无 name 的提交/重置按钮容器也需要参与判定
+      unregisterFormItem = form?.registerFormItem(formItemRef.value);
     });
 
     onBeforeUnmount(() => {
+      unregisterFormItem?.();
       if (form) form.children = form?.children.filter((ctx) => ctx !== context);
     });
 
@@ -389,12 +403,19 @@ export default defineComponent({
       return form?.showErrorMessage;
     });
 
+    const isLastFormItem = computed(() => {
+      const el = formItemRef.value;
+      return !!el && !!form?.lastFormItemElements.has(el);
+    });
+
     const classes = computed(() => [
       CLASS_NAMES.value.formItem,
       getFormItemClassName(formItemClassPrefix.value, props.name),
       {
         [CLASS_NAMES.value.formItemWithHelp]: helpNode.value,
         [CLASS_NAMES.value.formItemWithExtra]: extraNode.value,
+        [`${CLASS_NAMES.value.formItem}--last`]: isLastFormItem.value,
+        [`${CLASS_NAMES.value.formItem}-with-rules`]: innerRules.value.length > 0,
       },
     ]);
     const helpNode = computed<VNode>(() => {
@@ -433,7 +454,7 @@ export default defineComponent({
     });
 
     return () => (
-      <div class={classes.value}>
+      <div ref={formItemRef} class={classes.value}>
         {renderLabel()}
         <div class={contentClasses.value} style={contentStyle.value}>
           <div class={CLASS_NAMES.value.controlsContent}>

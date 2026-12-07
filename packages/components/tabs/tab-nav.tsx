@@ -26,7 +26,7 @@ export default defineComponent({
       type: Array as { new (): Array<InstanceType<typeof TTabPanel>> },
       default: (): Array<InstanceType<typeof TTabPanel>> => [] as Array<InstanceType<typeof TTabPanel>>,
     },
-    action: Array,
+    action: [String, Object, Array, Boolean],
     value: tabProps.value,
     placement: tabProps.placement,
     scrollPosition: tabProps.scrollPosition,
@@ -171,6 +171,8 @@ export default defineComponent({
     const getMaxScrollLeft = () => {
       nextTick(() => {
         maxScrollLeft.value = calcMaxOffset(getRefs());
+        // fix https://github.com/Tencent/tdesign-vue-next/issues/6292
+        if (maxScrollLeft.value - scrollLeft.value <= 0) setOffset(maxScrollLeft.value);
       });
     };
 
@@ -214,7 +216,9 @@ export default defineComponent({
     const renderNavsContent = () => {
       return props.panels.map((panel, index) => {
         let label;
+        // @ts-ignore
         if (panel?.children?.label) {
+          // @ts-ignore
           label = panel.children.label();
         } else if (isFunction(panel.label)) {
           label = panel.label(h);

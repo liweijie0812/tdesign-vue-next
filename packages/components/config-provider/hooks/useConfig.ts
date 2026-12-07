@@ -1,5 +1,5 @@
 // TODO 应当提取到公共 hooks 中
-import { computed, h, inject, getCurrentInstance, ref, provide } from 'vue';
+import { computed, h, inject, getCurrentInstance, ref, provide, watch } from 'vue';
 import { cloneDeep, isFunction } from 'lodash-es';
 
 import { defaultGlobalConfig, configProviderInjectKey, mergeWith } from '../utils/context';
@@ -13,6 +13,21 @@ const globalConfigCopy = ref<GlobalConfigProvider>();
 
 export * from '../type';
 
+export function useGlobalConfig() {
+  let injectGlobalConfig = null;
+  if (getCurrentInstance()) {
+    injectGlobalConfig = inject(configProviderInjectKey, null);
+    if (!injectGlobalConfig) {
+      // This handles cases where the component is created outside the ConfigProvider
+      // (e.g., LoadingPlugin, MessagePlugin, DialogPlugin, etc.)
+      injectGlobalConfig = globalConfigCopy;
+    }
+  } else {
+    injectGlobalConfig = globalConfigCopy;
+  }
+  return computed(() => injectGlobalConfig?.value || defaultGlobalConfig);
+}
+
 /**
  * component globalConfig
  * @param componentName
@@ -23,8 +38,7 @@ export function useConfig<T extends keyof GlobalConfigProvider>(
   componentName: T = undefined,
   componentLocale?: GlobalConfigProvider[T],
 ) {
-  const injectGlobalConfig = getCurrentInstance() ? inject(configProviderInjectKey, null) : globalConfigCopy;
-  const mergedGlobalConfig = computed(() => injectGlobalConfig?.value || defaultGlobalConfig);
+  const mergedGlobalConfig = useGlobalConfig();
   const globalConfig = computed(() => Object.assign({}, mergedGlobalConfig.value[componentName], componentLocale));
 
   const classPrefix = computed(() => {
@@ -59,13 +73,13 @@ export function useConfig<T extends keyof GlobalConfigProvider>(
 export const provideConfig = (props: TdConfigProviderProps) => {
   const defaultData = cloneDeep(defaultGlobalConfig);
   const mergedGlobalConfig = computed(() =>
-    Object.assign({}, mergeWith(defaultData as unknown as GlobalConfigProvider, props.globalConfig)),
+    Object.assign({}, mergeWith(cloneDeep(defaultData) as unknown as GlobalConfigProvider, props.globalConfig)),
   );
 
   provide(configProviderInjectKey, mergedGlobalConfig);
 
   if (!globalConfigCopy.value) {
-    globalConfigCopy.value = mergedGlobalConfig.value;
+    watch(mergedGlobalConfig, (config) => (globalConfigCopy.value = config), { immediate: true });
   }
 
   return mergedGlobalConfig;

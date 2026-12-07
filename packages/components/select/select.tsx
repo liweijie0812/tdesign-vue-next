@@ -1,4 +1,4 @@
-import { defineComponent, provide, computed, toRefs, watch, ref, nextTick, PropType } from 'vue';
+import { defineComponent, provide, computed, toRefs, watch, ref, nextTick, PropType, ComputedRef } from 'vue';
 import { get, isArray, debounce, cloneDeep, isFunction, intersection, pick as picker } from 'lodash-es';
 
 import FakeArrow from '../common-components/fake-arrow';
@@ -19,7 +19,7 @@ import {
 } from '@tdesign/shared-hooks';
 
 import { getSingleContent, getMultipleContent } from './utils';
-import { selectInjectKey } from './consts';
+import { selectInjectKey } from './constants';
 import { useSelectOptions, useKeyboardControl } from './hooks';
 import type { PopupProps, PopupVisibleChangeContext } from '../popup';
 import type { SelectInputChangeContext, SelectInputValueChangeContext } from '../select-input';
@@ -38,21 +38,21 @@ export default defineComponent({
       type: Object as PropType<SelectInputValueDisplayOptions>,
     },
   },
-  setup(props: TdSelectProps & { valueDisplayOptions: SelectInputValueDisplayOptions }, { slots }) {
+  setup(props: TdSelectProps & { valueDisplayOptions?: SelectInputValueDisplayOptions }, { slots }) {
     const classPrefix = usePrefixClass();
-    const isDisabled = useDisabled();
+    const isDisabled = useDisabled() as ComputedRef<boolean>;
     const isReadonly = useReadonly();
     const renderTNodeJSX = useTNodeJSX();
     const COMPONENT_NAME = usePrefixClass('select');
     const { globalConfig, t } = useConfig('select');
-    const { popupVisible, inputValue, modelValue, value } = toRefs(props);
+    const { popupVisible, inputValue, modelValue, value, onInputChange, onChange: onChangeRef } = toRefs(props);
     const [innerInputValue, setInputValue] = useDefaultValue(
       inputValue,
       props.defaultInputValue,
-      props.onInputChange,
+      onInputChange,
       'inputValue',
     );
-    const [orgValue, setOrgValue] = useVModel(value, modelValue, props.defaultValue, props.onChange);
+    const [orgValue, setOrgValue] = useVModel(value, modelValue, props.defaultValue, onChangeRef);
     const selectPanelRef = ref(null);
     const selectInputRef = ref(null);
     const keys = computed(() => ({
@@ -84,6 +84,8 @@ export default defineComponent({
       useSelectOptions(props, keys, innerInputValue, innerValue);
 
     const setInnerValue: TdSelectProps['onChange'] = (newVal: SelectValue | SelectValue[], context) => {
+      if (isDisabled.value) return;
+
       if (isObjectType.value) {
         const { value, label } = keys.value;
         const getOption = (val: SelectValue) => {
@@ -215,7 +217,7 @@ export default defineComponent({
         );
 
         props.onRemove?.({
-          value: values.value as string | number,
+          value: values.value as string | number | bigint,
           data: values,
           e,
         });
@@ -228,7 +230,7 @@ export default defineComponent({
       }
 
       props.onRemove?.({
-        value: value as string | number,
+        value: value as string | number | bigint,
         data: optionsMap.value.get(value),
         e,
       });
@@ -296,7 +298,7 @@ export default defineComponent({
       if (!props.multiple) return;
       const { value } = keys.value;
       // disabled状态的选项，不参与全选的计算，始终保留
-      const lockedValues = innerValue.value.filter((value: string | number | boolean) => {
+      const lockedValues = innerValue.value.filter((value: string | number | boolean | bigint) => {
         return optionsList.value.find((item) => item.value === value && item.disabled);
       });
 
@@ -457,21 +459,21 @@ export default defineComponent({
       if (!selectPanelRef.value) {
         return;
       }
-      const firstSelectedNode: HTMLDivElement = (selectPanelRef.value?.innerRef as HTMLDivElement)?.querySelector(
-        `.${classPrefix.value}-is-selected`,
-      );
       // 此处需要等待渲染后进行计算
       nextTick(() => {
-        if (firstSelectedNode && content) {
-          const { paddingBottom } = getComputedStyle(firstSelectedNode);
+        const selectedNode = (selectPanelRef.value?.innerRef as HTMLDivElement)?.querySelector(
+          `.${classPrefix.value}-is-selected`,
+        ) as HTMLElement;
+        if (selectedNode && content) {
+          const { paddingBottom } = getComputedStyle(selectedNode);
           const { marginBottom } = getComputedStyle(content);
           const elementBottomHeight = parseInt(paddingBottom, 10) + parseInt(marginBottom, 10);
+          // 分组选项嵌套在 OptionGroup 内，offsetTop 相对父级列表，需用视口坐标换算到滚动容器
+          const selectedOffsetTop =
+            selectedNode.getBoundingClientRect().top - content.getBoundingClientRect().top + content.scrollTop;
           // 小于0时不需要特殊处理，会被设为0
           const updateValue =
-            firstSelectedNode.offsetTop -
-            content.offsetTop -
-            (content.clientHeight - firstSelectedNode.clientHeight) +
-            elementBottomHeight;
+            selectedOffsetTop - (content.clientHeight - selectedNode.clientHeight) + elementBottomHeight;
           // eslint-disable-next-line no-param-reassign
           content.scrollTop = updateValue;
         }
@@ -592,8 +594,7 @@ export default defineComponent({
               size: props.size,
               autofocus: props.autofocus,
               ...props.inputProps,
-              // fix me, onkeydown should be onKeydown
-              onkeydown: handleKeyDown,
+              onKeydown: (_value, { e }) => handleKeyDown(e),
             }}
             tagInputProps={{
               size: props.size,

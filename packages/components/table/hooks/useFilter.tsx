@@ -33,7 +33,7 @@ export default function useFilter(props: TdPrimaryTableProps, context: SetupCont
   const primaryTableRef = ref(null);
   const { t, globalConfig } = useConfig('table', props.locale);
   const renderTNode = useTNodeDefault();
-  const { filterValue, columns } = toRefs(props);
+  const { filterValue, columns, onFilterChange } = toRefs(props);
   const { tableFilterClasses, isFocusClass } = useClassName();
   const isTableOverflowHidden = ref<boolean>();
 
@@ -41,7 +41,7 @@ export default function useFilter(props: TdPrimaryTableProps, context: SetupCont
   const [tFilterValue, setTFilterValue] = useDefaultValue(
     filterValue,
     props.defaultFilterValue,
-    props.onFilterChange,
+    onFilterChange,
     'filterValue',
   );
 
@@ -175,9 +175,9 @@ export default function useFilter(props: TdPrimaryTableProps, context: SetupCont
         popupProps={col.filter.popupProps}
         attach={props.attach}
         locale={props.locale}
+        onInnerFilterChange={onInnerFilterChange}
         onReset={onReset}
         onConfirm={onConfirm}
-        onInnerFilterChange={onInnerFilterChange}
         primaryTableElement={primaryTableRef.value?.$el}
         onVisibleChange={onPopupVisibleChange}
       ></TableFilterController>

@@ -1,4 +1,4 @@
-import { computed, ref, toRefs } from 'vue';
+import { computed, ComputedRef, ref, toRefs } from 'vue';
 import { TagInputValue, TagInputChangeContext } from '../type';
 import { TagInputProps } from '../types';
 import { InputValue } from '../../input';
@@ -18,13 +18,23 @@ export type ChangeParams = [TagInputChangeContext];
 export function useTagList(props: TagInputProps) {
   const renderTNode = useTNodeJSX();
   const classPrefix = usePrefixClass();
-  const { value, modelValue, onRemove, max, minCollapsedNum, size, tagProps, getDragProps } = toRefs(props);
+  const {
+    value,
+    modelValue,
+    onRemove,
+    max,
+    minCollapsedNum,
+    size,
+    tagProps,
+    getDragProps,
+    onChange: onChangeRef,
+  } = toRefs(props);
   // handle controlled property and uncontrolled property
-  const [_tagValue, setTagValue] = useVModel(value, modelValue, props.defaultValue || [], props.onChange);
+  const [_tagValue, setTagValue] = useVModel(value, modelValue, props.defaultValue || [], onChangeRef);
   const tagValue = computed(() => _tagValue.value || []);
   const oldInputValue = ref<InputValue>();
 
-  const isDisabled = useDisabled();
+  const isDisabled = useDisabled() as ComputedRef<boolean>;
   const isReadonly = useReadonly();
 
   // 点击标签关闭按钮，删除标签

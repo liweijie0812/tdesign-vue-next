@@ -1,4 +1,5 @@
-import { defineComponent, inject, toRefs, computed, ref } from 'vue';
+import { defineComponent, inject, toRefs, computed, ref, ComputedRef } from 'vue';
+import type { InputHTMLAttributes } from 'vue';
 import {
   useVModel,
   useContent,
@@ -9,7 +10,7 @@ import {
 } from '@tdesign/shared-hooks';
 import { omit, isString } from 'lodash-es';
 import props from './props';
-import { RadioGroupInjectionKey, RadioButtonInjectionKey } from './consts';
+import { RadioGroupInjectionKey, RadioButtonInjectionKey } from './constants';
 
 // hooks
 
@@ -21,12 +22,12 @@ export default defineComponent({
   props,
   setup(props, { attrs }) {
     const inputRef = ref();
-    const { checked, modelValue } = toRefs(props);
+    const { checked, modelValue, onChange: onChangeRef } = toRefs(props);
     const [innerChecked, setInnerChecked] = useVModel(
       checked,
       modelValue,
       props.defaultChecked,
-      props.onChange,
+      onChangeRef,
       'checked',
     );
 
@@ -57,17 +58,15 @@ export default defineComponent({
 
     const inputEvents = computed(() =>
       getValidAttrs({
-        focus: attrs.onFocus,
-        blur: attrs.onBlur,
-        keydown: attrs.onKeydown,
-        keyup: attrs.onKeyup,
-        keypresss: attrs.onKeypresss,
+        onFocus: attrs.onFocus as InputHTMLAttributes['onFocus'],
+        onBlur: attrs.onBlur as InputHTMLAttributes['onBlur'],
+        onKeydown: attrs.onKeydown as InputHTMLAttributes['onKeydown'],
+        onKeyup: attrs.onKeyup as InputHTMLAttributes['onKeyup'],
+        onKeypress: attrs.onKeypress as InputHTMLAttributes['onKeypress'],
       }),
     );
     const wrapperAttrs = computed(() => {
-      const events = [...Object.keys(inputEvents.value), 'input', 'change'].map(
-        (str) => `on${str[0].toUpperCase()}${str.slice(1)}`,
-      );
+      const events = [...Object.keys(inputEvents.value), 'onInput', 'onChange'];
       return omit(attrs, events);
     });
     /** Event END */
@@ -75,7 +74,7 @@ export default defineComponent({
     // extend radioGroup disabled props
     const groupDisabled = computed(() => radioGroup?.disabled);
     const groupReadonly = computed(() => radioGroup?.readonly);
-    const isDisabled = useDisabled({ afterDisabled: groupDisabled });
+    const isDisabled = useDisabled({ afterDisabled: groupDisabled }) as ComputedRef<boolean>;
     const isReadonly = useReadonly({ afterReadonly: groupReadonly });
 
     // attribute

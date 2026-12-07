@@ -14,29 +14,35 @@ import {
   TdPrimaryTableProps,
 } from '../type';
 import { isRowSelectedDisabled } from '@tdesign/common-js/table/utils';
+import { getLocalPaginationPageData } from '../utils';
 import { TableClassName } from './useClassName';
 import Checkbox from '../../checkbox';
-import Radio from '../../radio';
+import Radio, { RadioProps } from '../../radio';
 import log from '@tdesign/common-js/log/index';
 
 export default function useRowSelect(
   props: TdPrimaryTableProps,
   tableSelectedClasses: TableClassName['tableSelectedClasses'],
 ) {
-  const { selectedRowKeys, columns, rowKey, data, reserveSelectedRowOnPaginate, pagination } = toRefs(props);
+  const {
+    selectedRowKeys,
+    columns,
+    rowKey,
+    data,
+    reserveSelectedRowOnPaginate,
+    pagination,
+    disableDataPage,
+    onSelectChange,
+  } = toRefs(props);
+
   const currentPaginateData = ref<TableRowData[]>(
-    pagination.value
-      ? data.value.slice(
-          (pagination.value.current - 1) * pagination.value.pageSize,
-          pagination.value.current * pagination.value.pageSize,
-        )
-      : data.value,
+    getLocalPaginationPageData(data.value, pagination.value, disableDataPage.value),
   );
   const selectedRowClassNames = ref();
   const [tSelectedRowKeys, setTSelectedRowKeys] = useDefaultValue(
     selectedRowKeys,
     props.defaultSelectedRowKeys || [],
-    props.onSelectChange,
+    onSelectChange,
     'selectedRowKeys',
   );
   const selectedRowDataMap = ref(new Map<string | number, TableRowData>());
@@ -79,9 +85,13 @@ export default function useRowSelect(
     { immediate: true },
   );
 
-  // 在远程分页场景下，当前页全选功能的状态判定需基于当前页数据是否存在进行动态重新计算
-  watch(data, () => {
-    currentPaginateData.value = data.value;
+  const updateCurrentPaginateData = () => {
+    currentPaginateData.value = getLocalPaginationPageData(data.value, pagination.value, disableDataPage.value);
+  };
+
+  // data / 分页变化时同步当前页数据：本地分页需 slice，远程分页 data 本身即为当前页
+  watch([data, () => pagination.value?.current, () => pagination.value?.pageSize, disableDataPage], () => {
+    updateCurrentPaginateData();
   });
 
   function isDisabled(row: Record<string, any>, rowIndex: number): boolean {
@@ -93,9 +103,7 @@ export default function useRowSelect(
       const isIndeterminate =
         intersectionKeys.value.length > 0 && intersectionKeys.value.length < canSelectedRows.value.length;
       const isChecked =
-        intersectionKeys.value.length !== 0 &&
-        canSelectedRows.value.length !== 0 &&
-        intersectionKeys.value.length === canSelectedRows.value.length;
+        canSelectedRows.value.length !== 0 && intersectionKeys.value.length === canSelectedRows.value.length;
       return (
         <Checkbox
           checked={isChecked}
@@ -121,7 +129,7 @@ export default function useRowSelect(
     const { col: column, row = {} } = p;
     const checked = tSelectedRowKeys.value.includes(get(row, props.rowKey || 'id'));
     const { disabled, checkProps } = getRowSelectDisabledData(p);
-    const selectBoxProps: Object = {
+    const selectBoxProps: object = {
       checked,
       disabled,
       ...checkProps,
@@ -136,7 +144,7 @@ export default function useRowSelect(
       },
       onChange: () => handleSelectChange(row),
     };
-    if (column.type === 'single') return <Radio {...selectBoxProps} />;
+    if (column.type === 'single') return <Radio {...(selectBoxProps as RadioProps)} />;
     if (column.type === 'multiple') {
       const isIndeterminate = props.indeterminateSelectedRowKeys?.length
         ? props.indeterminateSelectedRowKeys.includes(get(row, props.rowKey))

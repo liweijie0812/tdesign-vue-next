@@ -10,8 +10,13 @@
       <input type="hidden" name="project[files][src/demo.vue]" :value="code" />
       <input type="hidden" name="project[files][src/index.css]" :value="styleContent" />
       <input type="hidden" name="project[files][src/main.js]" :value="mainJsContent" />
-      <input type="hidden" name="project[files][src/mock-data/sseRequest.ts]" :value="mockDataContent" />
-      <input type="hidden" name="project[files][src/mock-data/sseRequest-reasoning.ts]" :value="mockDataContent" />
+      <input
+        v-for="(content, filePath) in files"
+        :key="filePath"
+        type="hidden"
+        :name="`project[files][${filePath}]`"
+        :value="content"
+      />
 
       <input type="hidden" name="project[files][index.html]" :value="htmlContent" />
       <input type="hidden" name="project[files][package.json]" :value="packageJSONContent" />
@@ -40,8 +45,6 @@ import {
   packageJSONContent,
   stackblitzRc,
   viteConfigContent,
-  mockDataContent,
-  mockDataReasoningContent,
 } from './content';
 
 export default defineComponent({
@@ -49,6 +52,10 @@ export default defineComponent({
   props: {
     demoName: String,
     componentName: String,
+    files: {
+      type: Object,
+      default: () => ({}),
+    },
   },
 
   setup(props) {
@@ -59,8 +66,6 @@ export default defineComponent({
       stackblitzRc,
       viteConfigContent,
       packageJSONContent,
-      mockDataContent,
-      mockDataReasoningContent,
     };
     const match = window.location.hostname.match(/preview-pr-(\d+)-tdesign-vue-next-chat.surge.sh/);
     if (match) {

@@ -1,5 +1,19 @@
 :: BASE_DOC ::
 
+### 全局浮层挂载节点
+
+通过 `globalConfig.attach` 统一设置 Dialog、Drawer、Popup 和 ImageViewer 的挂载节点，支持选择器或返回节点的函数。也可按组件设置，例如 `{ attach: { dialog: 'body', popup: '#popup-root' } }`。
+
+组件显式传入的 `attach` 优先于全局配置。未配置的组件保持原有默认行为：Dialog、Drawer 在当前位置渲染，Popup、ImageViewer 挂载到 `body`。挂载目标需在浮层打开前存在。
+
+{{ attach }}
+
+### 全局动画配置
+
+通过 `globalConfig.animation` 的 `include` 或 `exclude` 配置全局保留或关闭水波纹、展开和渐变动画。
+
+{{ animation }}
+
 ### 全局组件前缀
 
 TDesign 的组件前缀统一为`t`，在一些业务场景中，有需要改变组件前缀来满足业务的使用场景。
@@ -54,6 +68,37 @@ Vue.createApp({}).use(TDesign)
 }
 ```
 
+### 浏览器引入方式下使用国际化
+
+- 如需在浏览器引入方式下使用国际化，可通过 `t-config-provider` 的 `global-config` 配置语言包。默认语言为中文；下面示例演示在原生 JS 项目中切换为英文：
+
+```html
+<div id="app">
+  <t-config-provider :global-config="globalConfig">
+    <t-space direction="vertical">
+      <t-date-picker></t-date-picker>
+      <t-pagination :total="36"></t-pagination>
+    </t-space>
+  </t-config-provider>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/tdesign-vue-next/dist/tdesign.min.css" />
+<script src="https://unpkg.com/tdesign-vue-next/dist/tdesign.min.js"></script>
+<script type="module">
+  import enConfig from 'https://unpkg.com/tdesign-vue-next/es/locale/en_US.mjs?module';
+
+  const app = window.Vue.createApp({
+    data() {
+      return {
+        globalConfig: enConfig,
+      };
+    },
+  });
+
+  app.use(window.TDesign).mount('#app');
+</script>
+```
 
 ## API
 
@@ -70,6 +115,7 @@ globalConfig | Object | - | 全局配置。TS 类型：`GlobalConfigProvider` | 
 alert | Object | - | 警告全局配置。TS 类型：`AlertConfig` | N
 anchor | Object | - | 锚点全局配置。TS 类型：`AnchorConfig` | N
 animation | Object | - | 动画效果控制，`ripple` 指波纹动画， `expand` 指展开动画，`fade` 指渐变动画。默认为 `{ include: ['ripple','expand','fade'], exclude: [] }`。TS 类型：`Partial<Record<'include'\|'exclude', Array<AnimationType>>>` `type AnimationType = 'ripple' \| 'expand' \| 'fade'`。[详细类型定义](https://github.com/Tencent/tdesign-vue-next/blob/develop/packages/components/config-provider/type.ts) | N
+attach | String / Object / Function | - | 浮层挂载节点，可统一设置或按 imageViewer、popup、dialog、drawer 分别设置。组件的 attach 属性优先于全局配置；未配置时保持各组件原有的默认挂载行为。TS 类型：`AttachNode \| { imageViewer?: AttachNode; popup?: AttachNode; dialog?: AttachNode; drawer?: AttachNode; }`。[通用类型定义](https://github.com/Tencent/tdesign-vue-next/blob/develop/packages/components/common.ts) | N
 autoComplete | Object | - | 自动填充组件全局配置。TS 类型：`AutoCompleteConfig` | N
 calendar | Object | - | 日历组件全局配置。TS 类型：`CalendarConfig` | N
 cascader | Object | - | 级联选择器全局配置。TS 类型：`CascaderConfig` | N
@@ -87,6 +133,7 @@ image | Object | - | 图片全局配置。TS 类型：`ImageConfig` | N
 imageViewer | Object | - | 图片预览器全局配置。TS 类型：`ImageViewerConfig` | N
 input | Object | - | 输入框组件全局配置。TS 类型：`InputConfig` | N
 list | Object | - | 列表组件全局配置。TS 类型：`ListConfig` | N
+loading | Object | - | 加载中组件全局配置。TS 类型：`LoadingConfig` | N
 message | Object | - | 消息组件全局配置。TS 类型：`MessageConfig` | N
 pagination | Object | - | 分页组件全局配置。TS 类型：`PaginationConfig` | N
 popconfirm | Object | - | 气泡确认框全局配置。TS 类型：`PopconfirmConfig` | N
@@ -133,7 +180,7 @@ fillWithZero | Boolean | true | 当日期数字小于 10 时，是否使用 '0' 
 firstDayOfWeek | Number | 1 | 第一天从星期几开始。可选项：1/2/3/4/5/6/7 | N
 hideWeekend | String | - | 语言配置，“隐藏周末”描述文本 | N
 monthRadio | String | - | 语言配置，模式切换时的“月”描述文本 | N
-monthSelection | String | - | 语言配置，“月”选择描述文本。示例：`'{month} 月'` | N
+monthSelection | String / Function | - | 语言配置，“月”选择描述文本。示例：`'{month} 月'`。TS 类型：`string \| (( data: { month: number })=>string)` | N
 showWeekend | String | - | 语言配置，“显示周末”描述文本 | N
 thisMonth | String | - | 语言配置，“本月”描述文本 | N
 today | String | - | 语言配置，“今天”描述文本 | N
@@ -201,6 +248,8 @@ closeOnEscKeydown | Boolean | true | 按下 ESC 时是否触发对话框关闭�
 closeOnOverlayClick | Boolean | true | 点击蒙层时是否触发关闭事件 | N
 confirm | Object | - | 确认按钮风格。TS 类型：`string \| ButtonProps` | N
 confirmBtnTheme | Object | - | 确认按钮主题色，即 Dialog 的 `theme` 和 确认按钮的 `theme` 映射关系。示例：{ danger: 'danger' }。TS 类型：`{ default: string; info: string; warning: string; danger: string; success: string; }` | N
+placement | String | top | 全局配置的对话框位置，垂直水平居中显示 和 靠近顶部（top:20%）显示。可选项：top/center | N
+zIndex | Number | - | 对话框层级，默认为 2500 | N
 
 ### DrawerConfig
 
@@ -252,6 +301,7 @@ replaceImageSrc | Function | - | 统一替换图片 `src` 地址，参数为组�
 errorText | String | - | 全局语言配置，默认为 “图片加载失败，可尝试重新加载” | N
 mirrorTipText | String | - | 全局语言配置，默认为 “镜像” | N
 originalSizeTipText | String | - | 全局语言配置，默认为 “原始大小” | N
+previewText | String | - | 全局语言配置，默认为 “预览” | N
 rotateTipText | String | - | 全局语言配置，默认为 “旋转” | N
 
 ### InputConfig
@@ -267,6 +317,12 @@ placeholder | String | - | 语言配置，“请输入”占位符描述文本 |
 -- | -- | -- | -- | --
 loadingMoreText | String | - | 语言配置，'点击加载更多' 描述文本 | N
 loadingText | String | - | 语言配置，'正在加载中，请稍后' 描述文本 | N
+
+### LoadingConfig
+
+名称 | 类型 | 默认值 | 描述 | 必传
+-- | -- | -- | -- | --
+`LoadingProps` | \- | - | 继承 `LoadingProps` 中的全部属性 | N
 
 ### MessageConfig
 

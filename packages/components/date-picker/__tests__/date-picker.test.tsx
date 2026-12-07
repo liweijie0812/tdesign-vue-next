@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { nextTick, ref } from 'vue';
 import MockDate from 'mockdate';
 import DatePicker, { DateRangePicker, DatePickerPanel, DateRangePickerPanel } from '@tdesign/components/date-picker';
 import dayjs from 'dayjs';
@@ -17,7 +17,7 @@ describe('DatePicker', () => {
     } catch (e) {}
   });
 
-  describe(':props', () => {
+  describe('props', () => {
     it('', () => {
       const wrapper = mount({
         render() {
@@ -54,6 +54,211 @@ describe('DatePicker', () => {
       },
     });
     expect(wrapper.element).toMatchSnapshot();
+  });
+
+  it('DatePicker: the presets slot appears when the pop-up panel is opened', async () => {
+    const presetsSlotId = 'date-picker-presets-slot-content';
+    const attachClass = 'date-picker-presets-slot-attach';
+
+    const wrapper = mount({
+      render() {
+        return (
+          <div class={attachClass}>
+            <DatePicker popupProps={{ attach: `.${attachClass}` }}>
+              {{
+                presets: () => <span data-testid={presetsSlotId}>presets</span>,
+              }}
+            </DatePicker>
+          </div>
+        );
+      },
+    });
+
+    const trigger = wrapper.find('.t-input');
+    await trigger.trigger('mousedown');
+    await trigger.trigger('mouseup');
+    await trigger.trigger('click');
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const presetsEl = wrapper.find(`[data-testid="${presetsSlotId}"]`);
+    expect(presetsEl.exists()).toBe(true);
+    expect(presetsEl.text()).toBe('presets');
+  });
+
+  it('DatePicker: clicking the preset button triggers preset-click and passes { preset, e }', async () => {
+    const onPresetClick = vi.fn();
+    const attachClass = 'date-picker-preset-click-attach';
+    const presets = { today: '2020-12-28', yesterday: '2020-12-27' };
+
+    const wrapper = mount({
+      render() {
+        return (
+          <div class={attachClass}>
+            <DatePicker presets={presets} onPresetClick={onPresetClick} popupProps={{ attach: `.${attachClass}` }} />
+          </div>
+        );
+      },
+    });
+
+    const trigger = wrapper.find('.t-input');
+    await trigger.trigger('mousedown');
+    await trigger.trigger('mouseup');
+    await trigger.trigger('click');
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const buttons = wrapper.findAll('.t-button');
+    const todayButton = buttons.find((b) => b.text() === 'today');
+    expect(todayButton).toBeTruthy();
+    if (todayButton) await todayButton.trigger('click');
+    await nextTick();
+
+    expect(onPresetClick).toHaveBeenCalledTimes(1);
+    const context = onPresetClick.mock.calls[0][0];
+    expect(context).toHaveProperty('preset');
+    expect(context).toHaveProperty('e');
+    expect(context.preset).toEqual({ today: '2020-12-28' });
+    expect(context.e).toBeInstanceOf(MouseEvent);
+  });
+
+  it('DateRangePicker: the presets slot appears when the pop-up panel is opened', async () => {
+    const presetsSlotId = 'date-range-presets-slot-content';
+    const attachClass = 'date-range-presets-test-attach';
+
+    const wrapper = mount({
+      render() {
+        return (
+          <div class={attachClass}>
+            <DateRangePicker popupProps={{ attach: `.${attachClass}` }}>
+              {{
+                presets: () => <span data-testid={presetsSlotId}>presets</span>,
+              }}
+            </DateRangePicker>
+          </div>
+        );
+      },
+    });
+
+    const trigger = wrapper.find('.t-input');
+    await trigger.trigger('mousedown');
+    await trigger.trigger('mouseup');
+    await trigger.trigger('click');
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const presetsEl = wrapper.find(`[data-testid="${presetsSlotId}"]`);
+    expect(presetsEl.exists()).toBe(true);
+    expect(presetsEl.text()).toBe('presets');
+  });
+
+  it('DateRangePicker: disabled array keeps empty enabled side selectable', async () => {
+    const attachClass = 'date-range-disabled-empty-attach';
+    const onChange = vi.fn();
+
+    const wrapper = mount({
+      render() {
+        return (
+          <div class={attachClass}>
+            <DateRangePicker
+              disabled={[true, false]}
+              enableTimePicker={true}
+              onChange={onChange}
+              panelActiveDate={[
+                { year: 2020, month: 1 },
+                { year: 2020, month: 2 },
+              ]}
+              popupProps={{ attach: `.${attachClass}` }}
+            />
+          </div>
+        );
+      },
+    });
+
+    const trigger = wrapper.findAll('input.t-input__inner')[1];
+    await trigger.trigger('mousedown');
+    await trigger.trigger('mouseup');
+    await trigger.trigger('click');
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const endCell = wrapper
+      .findAll('td.t-date-picker__cell')
+      .find((cell) => cell.text() === '15' && !cell.classes().some((className) => className.includes('--additional')));
+
+    expect(endCell).toBeTruthy();
+    expect(endCell?.classes().some((className) => className.includes('--disabled'))).toBe(false);
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('DateRangePicker: disabled false array confirms first value then moves to second panel', async () => {
+    const onChange = vi.fn();
+    const attachClass = 'date-range-disabled-false-attach';
+
+    const wrapper = mount({
+      render() {
+        return (
+          <div class={attachClass}>
+            <DateRangePicker
+              disabled={[false, false]}
+              enableTimePicker={true}
+              onChange={onChange}
+              popupProps={{ attach: `.${attachClass}` }}
+            />
+          </div>
+        );
+      },
+    });
+
+    const trigger = wrapper.findAll('input.t-input__inner')[0];
+    await trigger.trigger('mousedown');
+    await trigger.trigger('mouseup');
+    await trigger.trigger('click');
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const getCell = (text: string) =>
+      wrapper
+        .findAll('td.t-date-picker__cell')
+        .find(
+          (cell) => cell.text() === text && !cell.classes().some((className) => className.includes('--additional')),
+        );
+
+    const startCell = getCell('15');
+    expect(startCell).toBeTruthy();
+    await startCell?.trigger('click');
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTick();
+
+    const confirmButton = wrapper.find('.t-date-picker__footer button');
+    expect(confirmButton).toBeTruthy();
+    confirmButton.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    confirmButton.element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    confirmButton.element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(wrapper.find('.t-date-picker__footer button').exists()).toBe(true);
+
+    const endCell = getCell('20');
+    expect(endCell).toBeTruthy();
+    await endCell?.trigger('click');
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTick();
+
+    const finalConfirmButton = wrapper.find('.t-date-picker__footer button');
+    expect(finalConfirmButton).toBeTruthy();
+    finalConfirmButton.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    finalConfirmButton.element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    finalConfirmButton.element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0]).toEqual(['2020-12-15 00:00:00', '2020-12-20 23:59:59']);
   });
 
   it("DatePicker: :defaultTime[string] & :valueType['time-stamp'] without enableTimePicker", async () => {
@@ -514,6 +719,43 @@ describe('DatePicker', () => {
     }
   });
 
+  describe('events', () => {
+    it('change', async () => {
+      const initialOnChange = vi.fn();
+      const latestOnChange = vi.fn();
+      const onChange = ref(initialOnChange);
+      const wrapper = mount({
+        setup: () => () => <DatePicker clearable value="2020-12-10" onChange={onChange.value} />,
+      });
+      const selectInput = wrapper.findComponent({ name: 'TSelectInput' });
+
+      onChange.value = latestOnChange;
+      await nextTick();
+      selectInput.props('onClear')({ e: new MouseEvent('click') });
+      await nextTick();
+
+      expect(initialOnChange).not.toHaveBeenCalled();
+      expect(latestOnChange).toHaveBeenCalledWith('', expect.objectContaining({ trigger: 'clear' }));
+
+      const initialRangeOnChange = vi.fn();
+      const latestRangeOnChange = vi.fn();
+      const rangeOnChange = ref(initialRangeOnChange);
+      const rangeWrapper = mount({
+        setup: () => () =>
+          <DateRangePicker clearable value={['2020-12-10', '2020-12-20']} onChange={rangeOnChange.value} />,
+      });
+      const rangeInput = rangeWrapper.findComponent({ name: 'TRangeInput' });
+
+      rangeOnChange.value = latestRangeOnChange;
+      await nextTick();
+      rangeInput.props('onClear')({ e: new MouseEvent('click') });
+      await nextTick();
+
+      expect(initialRangeOnChange).not.toHaveBeenCalled();
+      expect(latestRangeOnChange).toHaveBeenCalledWith([], expect.objectContaining({ trigger: 'clear' }));
+    });
+  });
+
   it('DatePickerPanel: enableTimePicker applied to dayjsValue (panel select time)', async () => {
     const defaultTime = '12:34:56';
     const onChange = vi.fn();
@@ -662,5 +904,154 @@ describe('DatePicker', () => {
     await nextTick();
     const html = wrapper.element.innerHTML;
     expect(html).toContain('01:02:03');
+  });
+
+  it('DateRangePicker: should not trigger onChange but trigger onConfirm when confirming unchanged value', async () => {
+    const onChange = vi.fn();
+    const onConfirm = vi.fn();
+    const attachClass = 'drp-confirm-unchanged-attach';
+    const value = ['2020-12-10 08:00:00', '2020-12-20 18:00:00'];
+
+    const wrapper = mount({
+      render() {
+        return (
+          <div class={attachClass}>
+            <DateRangePicker
+              value={value}
+              format="YYYY-MM-DD HH:mm:ss"
+              enableTimePicker={true}
+              onChange={onChange}
+              onConfirm={onConfirm}
+              popupProps={{ attach: `.${attachClass}` }}
+            />
+          </div>
+        );
+      },
+    });
+
+    const trigger = wrapper.find('.t-input');
+    await trigger.trigger('mousedown');
+    await trigger.trigger('mouseup');
+    await trigger.trigger('click');
+    await nextTick();
+    await new Promise((r) => setTimeout(r, 0));
+
+    const findConfirmBtn = () =>
+      (wrapper.element.querySelector('.t-date-picker__footer button') as HTMLElement | null) ||
+      (Array.from(document.querySelectorAll('button.t-button') as NodeListOf<HTMLElement>).find((b) =>
+        b.textContent?.trim().includes('确定'),
+      ) as HTMLElement | null);
+
+    const btn = findConfirmBtn();
+    expect(btn).toBeTruthy();
+    btn?.click();
+    await nextTick();
+
+    // onConfirm always fires when user clicks confirm; onChange only fires when value actually changes
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('DateRangePicker: should not trigger onChange when confirming unchanged value with valueType=Date', async () => {
+    const onChange = vi.fn();
+    const attachClass = 'drp-confirm-unchanged-date-attach';
+    const value = [new Date('2020-12-10 08:00:00'), new Date('2020-12-20 18:00:00')];
+
+    const wrapper = mount({
+      render() {
+        return (
+          <div class={attachClass}>
+            <DateRangePicker
+              value={value}
+              valueType="Date"
+              enableTimePicker={true}
+              onChange={onChange}
+              popupProps={{ attach: `.${attachClass}` }}
+            />
+          </div>
+        );
+      },
+    });
+
+    const trigger = wrapper.find('.t-input');
+    await trigger.trigger('mousedown');
+    await trigger.trigger('mouseup');
+    await trigger.trigger('click');
+    await nextTick();
+    await new Promise((r) => setTimeout(r, 0));
+
+    const findConfirmBtn = () =>
+      (wrapper.element.querySelector('.t-date-picker__footer button') as HTMLElement | null) ||
+      (Array.from(document.querySelectorAll('button.t-button') as NodeListOf<HTMLElement>).find((b) =>
+        b.textContent?.trim().includes('确定'),
+      ) as HTMLElement | null);
+
+    const btn = findConfirmBtn();
+    expect(btn).toBeTruthy();
+    btn?.click();
+    await nextTick();
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('DateRangePicker: should trigger onChange/onConfirm when confirming changed value', async () => {
+    const onChange = vi.fn();
+    const onConfirm = vi.fn();
+    const attachClass = 'drp-confirm-changed-attach';
+    const value = ['2020-12-10 08:00:00', '2020-12-20 18:00:00'];
+
+    const wrapper = mount({
+      render() {
+        return (
+          <div class={attachClass}>
+            <DateRangePicker
+              value={value}
+              format="YYYY-MM-DD HH:mm:ss"
+              enableTimePicker={true}
+              onChange={onChange}
+              onConfirm={onConfirm}
+              popupProps={{ attach: `.${attachClass}` }}
+            />
+          </div>
+        );
+      },
+    });
+
+    const trigger = wrapper.find('.t-input');
+    await trigger.trigger('mousedown');
+    await trigger.trigger('mouseup');
+    await trigger.trigger('click');
+    await nextTick();
+    await new Promise((r) => setTimeout(r, 0));
+
+    // activeIndex defaults to 0 (start), click a different start date
+    const findCells = () => {
+      const cs = Array.from(wrapper.element.querySelectorAll('td.t-date-picker__cell')) as HTMLElement[];
+      return cs.length > 0 ? cs : (Array.from(document.querySelectorAll('td.t-date-picker__cell')) as HTMLElement[]);
+    };
+    const cells = findCells();
+    const newStartCell = cells.find((c) => c.textContent?.trim() === '15' && !c.className.includes('--additional'));
+    expect(newStartCell).toBeTruthy();
+    newStartCell?.click();
+
+    const findConfirmBtn = () =>
+      (wrapper.element.querySelector('.t-date-picker__footer button') as HTMLElement | null) ||
+      (Array.from(document.querySelectorAll('button.t-button') as NodeListOf<HTMLElement>).find((b) =>
+        b.textContent?.trim().includes('确定'),
+      ) as HTMLElement | null);
+
+    let btn: HTMLElement | null = null;
+    for (let i = 0; i < 10; i++) {
+      await nextTick();
+      await new Promise((r) => setTimeout(r, 0));
+      btn = findConfirmBtn();
+      if (btn) break;
+    }
+    expect(btn).toBeTruthy();
+    btn?.click();
+    await nextTick();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });

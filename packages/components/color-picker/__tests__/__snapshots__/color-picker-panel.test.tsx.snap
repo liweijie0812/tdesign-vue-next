@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 1`] = `
+exports[`ColorPickerPanel > props > :colorModes[monochrome,linear-gradient] 1`] = `
 <div
   class="t-color-picker__panel t-is-inline"
 >
@@ -20,6 +20,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 1`]
           tabindex="0"
         >
           <input
+            checked=""
             class="t-radio-button__former"
             data-value="'monochrome'"
             name=""
@@ -146,12 +147,14 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 1`]
                 <!---->
                 <!---->
                 <input
+                  autocomplete="off"
                   class="t-input__inner"
                   placeholder="请选择"
                   readonly=""
                   spellcheck="false"
                   type="text"
                   unselectable="on"
+                  value="RGB"
                 />
                 <!---->
                 <!---->
@@ -216,6 +219,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 1`]
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="0"
                   />
                   <!---->
                   <!---->
@@ -252,6 +256,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 1`]
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="31"
                   />
                   <!---->
                   <!---->
@@ -288,6 +293,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 1`]
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="151"
                   />
                   <!---->
                   <!---->
@@ -898,7 +904,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 1`]
 </div>
 `;
 
-exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 2`] = `
+exports[`ColorPickerPanel > props > :colorModes[monochrome,linear-gradient] 2`] = `
 <div
   class="t-color-picker__panel t-is-inline"
 >
@@ -966,6 +972,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 2`]
                 spellcheck="false"
                 type="text"
                 unselectable="off"
+                value="90°"
               />
               <!---->
               <!---->
@@ -1052,12 +1059,14 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 2`]
                 <!---->
                 <!---->
                 <input
+                  autocomplete="off"
                   class="t-input__inner"
                   placeholder="请选择"
                   readonly=""
                   spellcheck="false"
                   type="text"
                   unselectable="on"
+                  value="RGB"
                 />
                 <!---->
                 <!---->
@@ -1122,6 +1131,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 2`]
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="241"
                   />
                   <!---->
                   <!---->
@@ -1158,6 +1168,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 2`]
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="29"
                   />
                   <!---->
                   <!---->
@@ -1194,6 +1205,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 2`]
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="0"
                   />
                   <!---->
                   <!---->
@@ -1267,7 +1279,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 2`]
 </div>
 `;
 
-exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 3`] = `
+exports[`ColorPickerPanel > props > :colorModes[monochrome,linear-gradient] 3`] = `
 <div
   class="t-color-picker__panel t-is-inline"
 >
@@ -1312,6 +1324,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 3`]
           tabindex="0"
         >
           <input
+            checked=""
             class="t-radio-button__former"
             data-value="'linear-gradient'"
             name=""
@@ -1404,6 +1417,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 3`]
                 spellcheck="false"
                 type="text"
                 unselectable="off"
+                value="45°"
               />
               <!---->
               <!---->
@@ -1490,12 +1504,14 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 3`]
                 <!---->
                 <!---->
                 <input
+                  autocomplete="off"
                   class="t-input__inner"
                   placeholder="请选择"
                   readonly=""
                   spellcheck="false"
                   type="text"
                   unselectable="on"
+                  value="RGB"
                 />
                 <!---->
                 <!---->
@@ -1560,6 +1576,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 3`]
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="79"
                   />
                   <!---->
                   <!---->
@@ -1596,6 +1613,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 3`]
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="172"
                   />
                   <!---->
                   <!---->
@@ -1632,6 +1650,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 3`]
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="254"
                   />
                   <!---->
                   <!---->
@@ -2242,7 +2261,7 @@ exports[`ColorPickerPanel > :props > :colorModes[monochrome,linear-gradient] 3`]
 </div>
 `;
 
-exports[`ColorPickerPanel > :ui > :mount 1`] = `
+exports[`ColorPickerPanel > scenarios > :mount 1`] = `
 <div
   class="t-color-picker__panel t-is-inline"
 >
@@ -2262,6 +2281,7 @@ exports[`ColorPickerPanel > :ui > :mount 1`] = `
           tabindex="0"
         >
           <input
+            checked=""
             class="t-radio-button__former"
             data-value="'monochrome'"
             name=""
@@ -2388,12 +2408,14 @@ exports[`ColorPickerPanel > :ui > :mount 1`] = `
                 <!---->
                 <!---->
                 <input
+                  autocomplete="off"
                   class="t-input__inner"
                   placeholder="请选择"
                   readonly=""
                   spellcheck="false"
                   type="text"
                   unselectable="on"
+                  value="RGB"
                 />
                 <!---->
                 <!---->
@@ -2458,6 +2480,7 @@ exports[`ColorPickerPanel > :ui > :mount 1`] = `
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="0"
                   />
                   <!---->
                   <!---->
@@ -2494,6 +2517,7 @@ exports[`ColorPickerPanel > :ui > :mount 1`] = `
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="31"
                   />
                   <!---->
                   <!---->
@@ -2530,6 +2554,7 @@ exports[`ColorPickerPanel > :ui > :mount 1`] = `
                     spellcheck="false"
                     type="text"
                     unselectable="off"
+                    value="151"
                   />
                   <!---->
                   <!---->

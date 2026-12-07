@@ -1,8 +1,9 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils';
+import { defineComponent } from 'vue';
 import { expect } from 'vitest';
 import { CheckCircleFilledIcon, CloseCircleFilledIcon } from 'tdesign-icons-vue-next';
 import { FormItem, Form, Input } from '@tdesign/components';
-import FormItemProps from '@tdesign/components/form/form-item-props';
+import formItemProps from '@tdesign/components/form/form-item-props';
 
 describe('FormItem', () => {
   describe('props', () => {
@@ -10,7 +11,7 @@ describe('FormItem', () => {
       const wrapper = mount(
         <Form>
           <FormItem label="label" name="name" for="name">
-            <Input id="name" />
+            <Input />
           </FormItem>
         </Form>,
       );
@@ -22,7 +23,7 @@ describe('FormItem', () => {
       const wrapper = mount(
         <Form>
           <FormItem label="label" name="name" help="help text">
-            <Input id="name" />
+            <Input />
           </FormItem>
         </Form>,
       );
@@ -33,7 +34,7 @@ describe('FormItem', () => {
       const wrapperSlot = mount(
         <Form>
           <FormItem label="label" name="name" v-slots={{ help: () => 'help text' }}>
-            <Input id="name" />
+            <Input />
           </FormItem>
         </Form>,
       );
@@ -43,7 +44,7 @@ describe('FormItem', () => {
       const wrapperFunction = mount(
         <Form>
           <FormItem label="label" name="name" help={renderHelp}>
-            <Input id="name" />
+            <Input />
           </FormItem>
         </Form>,
       );
@@ -54,7 +55,7 @@ describe('FormItem', () => {
       const wrapper = mount(
         <Form>
           <FormItem label="label" name="name">
-            <Input id="name" />
+            <Input />
           </FormItem>
         </Form>,
       );
@@ -65,7 +66,7 @@ describe('FormItem', () => {
       const wrapperSlot = mount(
         <Form>
           <FormItem name="name" v-slots={{ label: () => 'label' }}>
-            <Input id="name" />
+            <Input />
           </FormItem>
         </Form>,
       );
@@ -75,7 +76,7 @@ describe('FormItem', () => {
       const wrapperFunction = mount(
         <Form>
           <FormItem name="name" label={renderHelp}>
-            <Input id="name" />
+            <Input />
           </FormItem>
         </Form>,
       );
@@ -83,13 +84,13 @@ describe('FormItem', () => {
     });
 
     it('labelAlign[string]', () => {
-      const formItemWrapper = mount(
+      mount(
         <FormItem label="label" name="name">
-          <Input id="name" />
+          <Input />
         </FormItem>,
       );
 
-      const validator = (formItemWrapper.vm.$options.props as typeof FormItemProps)?.labelAlign.validator;
+      const validator = formItemProps.labelAlign.validator;
       expect(validator(undefined)).toBe(true);
       expect(validator(null)).toBe(true);
       // @ts-expect-error
@@ -99,7 +100,7 @@ describe('FormItem', () => {
         mount(
           <Form label-align="right">
             <FormItem label="label" name="name" labelAlign={align}>
-              <Input id="name" />
+              <Input />
             </FormItem>
           </Form>,
         );
@@ -114,7 +115,7 @@ describe('FormItem', () => {
         mount(
           <Form label-width="100px">
             <FormItem label="label" name="name" labelWidth={labelWidth}>
-              <Input id="name" />
+              <Input />
             </FormItem>
           </Form>,
         );
@@ -134,7 +135,7 @@ describe('FormItem', () => {
           return () => (
             <Form rules={rules}>
               <FormItem label="label" name="name">
-                <Input id="name" />
+                <Input />
               </FormItem>
             </Form>
           );
@@ -147,7 +148,7 @@ describe('FormItem', () => {
       expect(wrapper.find('.t-input__extra').text()).toBe('name is required');
     });
 
-    it('requiredMark[bookean]', () => {});
+    it.todo('requiredMark[boolean]');
 
     it('rules[array]', async () => {
       const wrapper = mount({
@@ -197,7 +198,7 @@ describe('FormItem', () => {
         </Form>,
       );
       await wrapper.findComponent(Form).vm.$.exposed.validate();
-      expect(wrapper.find('.t-input__extra').exists()).eq(false);
+      expect(wrapper.find('.t-input__extra').exists()).toBe(false);
     });
 
     it('status[string]', async () => {
@@ -212,17 +213,19 @@ describe('FormItem', () => {
           </Form>,
         );
       const classes = getWrapper().find('.t-form__controls').classes();
-      expect(classes.length).eq(1);
-      expect(classes[0]).eq('t-form__controls');
+      expect(classes.length).toBe(1);
+      expect(classes[0]).toBe('t-form__controls');
 
-      (['error', 'warning', 'success'] as const).forEach(async (status) => {
+      for (const status of ['error', 'warning', 'success'] as const) {
         const wrapper = getWrapper(status);
         await wrapper.findComponent(Form).vm.$.exposed.validate();
         const classes = wrapper.find('.t-form__controls').classes();
-        expect(classes.length).eq(status === 'success' ? 3 : 2);
-        expect(classes[1]).eq(`t-is-${status}`);
-        status === 'success' && expect(classes[2]).eq('t-form--success-border');
-      });
+        expect(classes.length).toBe(status === 'success' ? 3 : 2);
+        expect(classes[1]).toBe(`t-is-${status}`);
+        if (status === 'success') {
+          expect(classes[2]).toBe('t-form--success-border');
+        }
+      }
     });
 
     it('statusIcon[boolean]', async () => {
@@ -236,7 +239,7 @@ describe('FormItem', () => {
         </Form>,
       );
       await wrapper.findComponent(Form).vm.$.exposed.validate();
-      expect(wrapper.findComponent(CloseCircleFilledIcon).exists()).eq(false);
+      expect(wrapper.findComponent(CloseCircleFilledIcon).exists()).toBe(false);
     });
 
     it('statusIcon[slot/function]', async () => {
@@ -250,7 +253,7 @@ describe('FormItem', () => {
         </Form>,
       );
       await slotWrapper.findComponent(Form).vm.$.exposed.validate();
-      expect(slotWrapper.findComponent(CheckCircleFilledIcon).exists()).eq(true);
+      expect(slotWrapper.findComponent(CheckCircleFilledIcon).exists()).toBe(true);
 
       const renderIcon = () => <CheckCircleFilledIcon />;
       const functionWrapper = mount(
@@ -261,7 +264,7 @@ describe('FormItem', () => {
         </Form>,
       );
       await functionWrapper.findComponent(Form).vm.$.exposed.validate();
-      expect(functionWrapper.findComponent(CheckCircleFilledIcon).exists()).eq(true);
+      expect(functionWrapper.findComponent(CheckCircleFilledIcon).exists()).toBe(true);
     });
 
     it('successBorder[boolean]', async () => {
@@ -275,7 +278,7 @@ describe('FormItem', () => {
         </Form>,
       );
       await wrapper.findComponent(Form).vm.$.exposed.validate();
-      expect(wrapper.find('.t-input--success').exists()).eq(false);
+      expect(wrapper.find('.t-input--success').exists()).toBe(false);
     });
 
     it('tips[boolean]', async () => {
@@ -290,10 +293,10 @@ describe('FormItem', () => {
         </Form>,
       );
       await wrapper.findComponent(Form).vm.$.exposed.validate();
-      expect(wrapper.find('.t-form-item-tips').exists()).eq(true);
+      expect(wrapper.find('.t-form-item-tips').exists()).toBe(true);
       const classes = wrapper.find('.t-form-item-tips').classes();
       expect(classes).toContain('t-is-default');
-      expect(wrapper.find('.t-form-item-tips').text()).eq(tips);
+      expect(wrapper.find('.t-form-item-tips').text()).toBe(tips);
     });
 
     it('tips[slot/function]', async () => {
@@ -307,7 +310,7 @@ describe('FormItem', () => {
           </FormItem>
         </Form>,
       );
-      expect(slotWrapper.find('.t-form-item-tips').text()).eq(tips);
+      expect(slotWrapper.find('.t-form-item-tips').text()).toBe(tips);
 
       const renderIcon = () => <CheckCircleFilledIcon />;
       const functionWrapper = mount(
@@ -317,8 +320,107 @@ describe('FormItem', () => {
           </FormItem>
         </Form>,
       );
-      expect(slotWrapper.find('.t-form-item-tips').text()).eq(tips);
-      expect(functionWrapper.find('.t-form-item-tips').findComponent(CheckCircleFilledIcon).exists()).eq(true);
+      expect(slotWrapper.find('.t-form-item-tips').text()).toBe(tips);
+      expect(functionWrapper.find('.t-form-item-tips').findComponent(CheckCircleFilledIcon).exists()).toBe(true);
+    });
+  });
+
+  describe('scenarios', () => {
+    describe('--last', () => {
+      // 借 `t-form-item__{name}` 反解出被标记为末位的表单项，避免断言依赖 DOM 顺序
+      const getLastItemNames = (wrapper: VueWrapper<any>) =>
+        wrapper.findAll('.t-form__item--last').map((item) =>
+          item
+            .classes()
+            .find((name) => name.startsWith('t-form-item__'))
+            ?.slice('t-form-item__'.length),
+        );
+
+      it('标记直接子元素中的末位表单项', async () => {
+        const wrapper = mount(
+          <Form>
+            <FormItem name="a" />
+            <FormItem name="b" />
+          </Form>,
+        );
+        await flushPromises();
+
+        expect(getLastItemNames(wrapper)).toEqual(['b']);
+      });
+
+      it('按父容器分组，各自标记末位表单项', async () => {
+        const wrapper = mount(
+          <Form>
+            <div>
+              <FormItem name="a" />
+              <FormItem name="b" />
+            </div>
+            <div>
+              <FormItem name="c" />
+              <FormItem name="d" />
+            </div>
+          </Form>,
+        );
+        await flushPromises();
+
+        expect(getLastItemNames(wrapper)).toEqual(['b', 'd']);
+      });
+
+      // Issue: https://github.com/Tencent/tdesign-vue-next/issues/7000
+      it('未设置 name 的表单项参与末位判定', async () => {
+        const wrapper = mount(
+          <Form>
+            <FormItem name="a" />
+            <FormItem name="b" />
+            <FormItem>
+              <button type="submit">提交</button>
+            </FormItem>
+          </Form>,
+        );
+        await flushPromises();
+
+        const formItems = wrapper.findAll('.t-form__item');
+        expect(formItems[1].classes()).not.toContain('t-form__item--last');
+        expect(formItems[2].classes()).toContain('t-form__item--last');
+      });
+
+      it('inline 布局下不标记末位表单项', async () => {
+        const wrapper = mount(
+          <Form layout="inline">
+            <FormItem name="a" />
+            <FormItem name="b" />
+          </Form>,
+        );
+        await flushPromises();
+
+        expect(getLastItemNames(wrapper)).toEqual([]);
+      });
+
+      it('末位表单项被移除后重新标记', async () => {
+        const wrapper = mount(
+          defineComponent({
+            data() {
+              return { names: ['a', 'b'] };
+            },
+            render() {
+              return (
+                <Form>
+                  {this.names.map((name) => (
+                    <FormItem key={name} name={name} />
+                  ))}
+                </Form>
+              );
+            },
+          }),
+        );
+        await flushPromises();
+        expect(getLastItemNames(wrapper)).toEqual(['b']);
+
+        wrapper.vm.names = ['a'];
+        await flushPromises();
+
+        expect(getLastItemNames(wrapper)).toEqual(['a']);
+      });
     });
   });
 });

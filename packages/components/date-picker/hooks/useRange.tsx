@@ -19,7 +19,7 @@ export function useRange(props: TdDateRangePickerProps) {
   const isMountedRef = ref(false);
   const inputRef = ref();
 
-  const { value, onChange, time, month, year, cacheValue, isFirstValueSelected } = useRangeValue(props);
+  const { value, onRawChange, time, month, year, cacheValue, isFirstValueSelected } = useRangeValue(props);
 
   const formatRef = computed(() =>
     getDefaultFormat({
@@ -48,7 +48,7 @@ export function useRange(props: TdDateRangePickerProps) {
     separator: props.separator || globalConfig.value.rangeSeparator,
     placeholder:
       props.placeholder || (globalConfig.value.placeholder as { [key in typeof props.mode]: string })[props.mode],
-    activeIndex: popupVisible.value ? activeIndex.value : undefined,
+    // activeIndex: popupVisible.value ? activeIndex.value : undefined,
     suffixIcon: () => {
       return renderTNodeJSX('suffixIcon') || <CalendarIcon />;
     },
@@ -64,7 +64,7 @@ export function useRange(props: TdDateRangePickerProps) {
       else context.e.stopPropagation();
 
       popupVisible.value = false;
-      onChange?.([], { dayjsValue: [], trigger: 'clear' });
+      onRawChange?.([], { dayjsValue: [], trigger: 'clear' });
     },
     onBlur: (newVal: string[], { e, position }: { e: MouseEvent; position: 'first' | 'second' }) => {
       props.onBlur?.({ value: newVal, partial: PARTIAL_MAP[position], e });
@@ -76,6 +76,13 @@ export function useRange(props: TdDateRangePickerProps) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     onChange: (newVal: string[], { e, position }: { e: MouseEvent; position: 'first' | 'second' }) => {
       inputValue.value = newVal;
+
+      // 输入框空值时清空 value
+      if (newVal.every((v) => v === '')) {
+        cacheValue.value = [];
+        onRawChange?.([], { dayjsValue: [], trigger: 'clear' });
+        return;
+      }
 
       // 跳过不符合格式化的输入框内容
       if (!isValidDate(newVal, formatRef.value.format)) return;
@@ -97,7 +104,7 @@ export function useRange(props: TdDateRangePickerProps) {
 
       popupVisible.value = false;
       if (isValidDate(newVal, formatRef.value.format)) {
-        onChange?.(
+        onRawChange?.(
           formatDate(newVal, {
             format: formatRef.value.format,
             targetFormat: formatRef.value.valueType,
@@ -195,6 +202,6 @@ export function useRange(props: TdDateRangePickerProps) {
     activeIndex,
     isFirstValueSelected,
     cacheValue,
-    onChange,
+    onRawChange,
   };
 }

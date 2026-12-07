@@ -14,12 +14,12 @@ export default defineComponent({
     const { SIZE } = useCommonClassName();
     const renderContent = useContent();
 
-    const { checked, modelValue } = toRefs(props);
+    const { checked, modelValue, onChange: onChangeRef } = toRefs(props);
     const [innerChecked, setInnerChecked] = useVModel(
       checked,
       modelValue,
       props.defaultChecked,
-      props.onChange,
+      onChangeRef,
       'checked',
     );
 
@@ -71,6 +71,7 @@ export default defineComponent({
         <Tag
           class={tagClass.value}
           disabled={props.disabled}
+          // @ts-expect-error
           tabindex={props.disabled ? undefined : '0'}
           onFocus={onCheckboxFocus}
           onBlur={onCheckboxBlur}

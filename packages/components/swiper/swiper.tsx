@@ -1,11 +1,17 @@
-import { defineComponent, ref, computed, watch, isVNode, onMounted, cloneVNode } from 'vue';
+import { cloneVNode, computed, defineComponent, isVNode, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ChevronLeftIcon as TdChevronLeftIcon, ChevronRightIcon as TdChevronRightIcon } from 'tdesign-icons-vue-next';
 
-import { useTNodeJSX, useGlobalIcon, usePrefixClass, useChildComponentSlots } from '@tdesign/shared-hooks';
-
+import {
+  useChildComponentSlots,
+  useGlobalIcon,
+  usePrefixClass,
+  useResizeObserver,
+  useTNodeJSX,
+} from '@tdesign/shared-hooks';
 import props from './props';
-import { SwiperNavigation, SwiperChangeSource } from './type';
 import TSwiperItem from './swiper-item';
+
+import type { SwiperChangeSource, SwiperNavigation } from './type';
 
 const defaultNavigation: SwiperNavigation = {
   placement: 'inside',
@@ -27,18 +33,21 @@ export default defineComponent({
       ChevronRightIcon: TdChevronRightIcon,
     });
     let swiperTimer: ReturnType<typeof setTimeout> | null = null;
-    let swiperSwitchingTimer = 0;
+    let swiperSwitchingTimer: ReturnType<typeof setTimeout> | null = null;
     let isBeginToEnd = false;
     let isEndToBegin = false;
-    const currentIndex = ref(props.current || props.defaultCurrent);
-    const navActiveIndex = ref(props.current || props.defaultCurrent);
+
+    const currentIndex = ref(props.current ?? props.defaultCurrent);
+    const navActiveIndex = ref(props.current ?? props.defaultCurrent);
     const isHovering = ref(false);
     const isSwitching = ref(false);
     const showArrow = ref(false);
     const swiperWrap = ref<HTMLElement>();
+    const swiperOffset = ref({ width: 0, height: 0 });
+    const swiperItemLength = ref(0);
+
     const getChildComponentByName = useChildComponentSlots();
 
-    const swiperItemLength = ref(0);
     const navigationConfig = computed(() => {
       return {
         ...defaultNavigation,
@@ -65,7 +74,7 @@ export default defineComponent({
       };
     });
     const containerStyle = computed(() => {
-      const offsetHeight = props.height ? `${props.height}px` : `${getWrapAttribute('offsetHeight')}px`;
+      const offsetHeight = props.height ? `${props.height}px` : `${swiperOffset.value.height}px`;
       if (props.type === 'card' || props.animation === 'fade') {
         return {
           height: offsetHeight,
@@ -105,7 +114,7 @@ export default defineComponent({
             index={index}
             currentIndex={currentIndex.value}
             isSwitching={isSwitching.value}
-            getWrapAttribute={getWrapAttribute}
+            swiperWidth={swiperOffset.value.width}
             swiperItemLength={swiperItemLength.value}
             {...p}
           >
@@ -127,40 +136,49 @@ export default defineComponent({
     };
 
     const swiperTo = (index: number, context: { source: SwiperChangeSource }) => {
-      let targetIndex = index % swiperItemLength.value;
+      const length = swiperItemLength.value;
+      let targetIndex = ((index % length) + length) % length;
       navActiveIndex.value = targetIndex;
       emit('update:current', targetIndex);
       props.onChange?.(targetIndex, context);
       isSwitching.value = true;
-      if (props.animation === 'slide' && swiperItemLength.value > 1 && props.type !== 'card') {
+      if (props.animation === 'slide' && length > 1 && props.type !== 'card') {
         targetIndex = index;
         isBeginToEnd = false;
         isEndToBegin = false;
-        if (index >= swiperItemLength.value) {
+
+        // 最后一张点击下一张：进入尾部克隆的第一张
+        if (index >= length) {
           clearTimer();
           setTimeout(() => {
             isEndToBegin = true;
             currentIndex.value = 0;
           }, props.duration);
         }
-        if (currentIndex.value === 0) {
-          if (swiperItemLength.value >= 2 && index === swiperItemLength.value - 1) {
-            targetIndex = -1;
-            navActiveIndex.value = swiperItemLength.value - 1;
-            clearTimer();
-            setTimeout(() => {
-              isBeginToEnd = true;
-              currentIndex.value = swiperItemLength.value - 1;
-            }, props.duration);
-          }
+
+        // 第一张点击上一张：进入头部克隆的最后一张
+        if (index < 0) {
+          targetIndex = -1;
+          navActiveIndex.value = length - 1;
+          clearTimer();
+          setTimeout(() => {
+            isBeginToEnd = true;
+            currentIndex.value = length - 1;
+          }, props.duration);
         }
       }
       currentIndex.value = targetIndex;
     };
     const clearTimer = () => {
-      if (swiperTimer) {
+      if (swiperTimer !== null) {
         clearTimeout(swiperTimer);
         swiperTimer = null;
+      }
+    };
+    const clearSwitchingTimer = () => {
+      if (swiperSwitchingTimer !== null) {
+        clearTimeout(swiperSwitchingTimer);
+        swiperSwitchingTimer = null;
       }
     };
     const setTimer = () => {
@@ -212,16 +230,7 @@ export default defineComponent({
     };
     const goPrevious = (context: { source: SwiperChangeSource }) => {
       if (isSwitching.value) return;
-      if (currentIndex.value - 1 < 0) {
-        if (props.animation === 'slide' && swiperItemLength.value === 2) {
-          return swiperTo(0, context);
-        }
-        return swiperTo(swiperItemLength.value - 1, context);
-      }
       return swiperTo(currentIndex.value - 1, context);
-    };
-    const getWrapAttribute = (attr: string) => {
-      return swiperWrap.value?.parentNode?.[attr as keyof ParentNode];
     };
     const renderPagination = () => {
       const fractionIndex = currentIndex.value + 1 > swiperItemLength.value ? 1 : currentIndex.value + 1;
@@ -255,7 +264,9 @@ export default defineComponent({
     const renderNavigation = () => {
       if (isVNode(props.navigation)) return props.navigation;
       const navigationSlot = renderTNodeJSX('navigation');
-      if (navigationSlot && isVNode(navigationSlot?.[0])) return navigationSlot;
+      if (typeof props.navigation === 'function' || (navigationSlot && isVNode(navigationSlot?.[0]))) {
+        return navigationSlot;
+      }
 
       if (navigationConfig.value.type === 'fraction') {
         return (
@@ -308,27 +319,44 @@ export default defineComponent({
       () => isSwitching.value,
       () => {
         if (isSwitching.value) {
-          if (swiperSwitchingTimer) clearTimeout(swiperSwitchingTimer);
+          clearSwitchingTimer();
           swiperSwitchingTimer = setTimeout(() => {
             isSwitching.value = false;
-            swiperSwitchingTimer = 0;
+            swiperSwitchingTimer = null;
             if (isEnd.value) {
               clearTimer();
             }
-          }, props.duration + 50) as unknown as number;
+          }, props.duration + 50);
         }
       },
     );
     watch(
       () => props.current,
-      () => {
-        swiperTo(props.current, { source: 'autoplay' });
+      (current) => {
+        if (current !== undefined) {
+          swiperTo(current, { source: 'autoplay' });
+        }
       },
     );
 
     onMounted(() => {
       setTimer();
       showArrow.value = navigationConfig.value.showSlideBtn === 'always';
+    });
+
+    onBeforeUnmount(() => {
+      clearTimer();
+      clearSwitchingTimer();
+    });
+
+    useResizeObserver(swiperWrap, () => {
+      const parentElement = swiperWrap.value?.parentNode as HTMLElement;
+      if (parentElement) {
+        swiperOffset.value = {
+          width: parentElement.offsetWidth || 0,
+          height: parentElement.offsetHeight || 0,
+        };
+      }
     });
 
     return () => (

@@ -1,4 +1,4 @@
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, ComputedRef } from 'vue';
 import dayjs from 'dayjs';
 import { omit } from 'lodash-es';
 
@@ -16,7 +16,7 @@ import { useSingleValue } from './useSingleValue';
 
 export function useSingle(props: TdDatePickerProps) {
   const COMPONENT_NAME = usePrefixClass('date-picker');
-  const disabled = useDisabled();
+  const disabled = useDisabled() as ComputedRef<boolean>;
 
   const inputRef = ref();
   const isReadOnly = useReadonly();
@@ -53,11 +53,6 @@ export function useSingle(props: TdDatePickerProps) {
           [`${COMPONENT_NAME.value}__input--placeholder`]: isHoverCell.value,
         },
       ],
-      onClear: (context: { e: InputEvent }) => {
-        context?.e?.stopPropagation();
-        popupVisible.value = false;
-        onChange?.('', { dayjsValue: dayjs(), trigger: 'clear' });
-      },
     };
     return props.multiple
       ? defaultInputProps
@@ -72,6 +67,13 @@ export function useSingle(props: TdDatePickerProps) {
           onChange: (val: string) => {
             // 输入事件
             inputValue.value = val;
+
+            // 输入框空值时清空 value
+            if (val === '') {
+              cacheValue.value = '';
+              onChange('', { dayjsValue: dayjs(), trigger: 'clear' });
+              return;
+            }
 
             // 跳过不符合格式化的输入框内容
             if (!isValidDate(val, formatRef.value.format)) return;

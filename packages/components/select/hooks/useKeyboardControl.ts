@@ -128,6 +128,9 @@ export function useKeyboardControl({
         }
         break;
       case 'Escape':
+        if (innerPopupVisible.value) {
+          e?.stopImmediatePropagation?.();
+        }
         setInnerPopupVisible(false, { e });
         break;
     }
@@ -147,6 +150,9 @@ export function useKeyboardControl({
     const optionHeight = selectPanelRef.value?.innerRef?.querySelector(
       `.${classPrefix.value}-select-option`,
     )?.clientHeight;
+
+    // popup 内容可能尚未渲染（如首次通过键盘打开下拉列表），此时无需滚动，避免访问 undefined 报错
+    if (!popupContentRef.value || !optionHeight) return;
 
     const scrollHeight = optionHeight * index;
 

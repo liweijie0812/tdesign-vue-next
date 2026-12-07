@@ -1,4 +1,4 @@
-import { computed, ref, toRefs, watch } from 'vue';
+import { computed, ComputedRef, ref, toRefs, watch } from 'vue';
 import { useVModel, useReadonly, useDisabled, useCommonClassName } from '@tdesign/shared-hooks';
 
 import { InputNumberValue, TdInputNumberProps } from '../type';
@@ -23,13 +23,13 @@ import { StrInputProps } from '../../input';
  */
 export default function useInputNumber(props: TdInputNumberProps) {
   const { classPrefix, SIZE, STATUS } = useCommonClassName();
-  const { value, modelValue, max, min } = toRefs(props);
+  const { value, modelValue, max, min, onChange: onChangeRef } = toRefs(props);
   // 统一处理受控、非受控、语法糖 v-model 等
-  const [tValue, setTValue] = useVModel(value, modelValue, props.defaultValue, props.onChange);
+  const [tValue, setTValue] = useVModel(value, modelValue, props.defaultValue, onChangeRef);
   const inputRef = ref();
   const userInput = ref('');
 
-  const tDisabled = useDisabled();
+  const tDisabled = useDisabled() as ComputedRef<boolean>;
 
   const isReadonly = useReadonly();
 
@@ -200,26 +200,38 @@ export default function useInputNumber(props: TdInputNumberProps) {
 
     // 当处理后的值与当前值不同时，才更新
     const newNumber = processedVal === '' ? undefined : Number(processedVal);
-    if (canSetValue(processedVal, Number(tValue.value))) {
+    if (canSetValue(processedVal, tValue.value)) {
       setTValue(newNumber, { type: 'input', e });
     }
   };
-
+  const isValidNumber = (val: any) => {
+    return typeof val === 'number' && !Number.isNaN(val);
+  };
   const handleBlur = (value: string, ctx: { e: FocusEvent }) => {
     const { largeNumber, max, min, decimalPlaces } = props;
     if (!props.allowInputOverLimit) {
       // 当值为 undefined 或 null 且最小值不为默认值 -Infinity 时，设置为最小值
       if ([undefined, null].includes(tValue.value) && min !== -Infinity) {
-        setTValue(min, { type: 'blur', e: ctx.e });
-        props.onBlur?.(min, ctx);
+        //  空值不处理，只在非法输入时修正
+        if (isValidNumber(tValue.value) && tValue.value < min) {
+          setTValue(min, { type: 'blur', e: ctx.e });
+          props.onBlur?.(min, ctx);
+        } else {
+          props.onBlur?.(tValue.value, ctx);
+        }
+
         return;
       }
       // 当值不为 undefined 时，进行范围检查
       if (tValue.value !== undefined) {
         const r = getMaxOrMinValidateResult({ value: tValue.value, largeNumber, max, min });
         if (r === 'below-minimum') {
-          setTValue(min, { type: 'blur', e: ctx.e });
-          props.onBlur?.(min, ctx);
+          if (tValue.value !== '') {
+            setTValue(min, { type: 'blur', e: ctx.e });
+            props.onBlur?.(min, ctx);
+          } else {
+            props.onBlur?.(tValue.value, ctx);
+          }
           return;
         }
         if (r === 'exceed-maximum') {
@@ -233,7 +245,7 @@ export default function useInputNumber(props: TdInputNumberProps) {
       decimalPlaces,
       largeNumber,
     });
-    userInput.value = getUserInput(newValue);
+    userInput.value = getUserInput(value === '' ? tValue.value : newValue);
 
     if (newValue !== tValue.value) {
       setTValue(newValue, { type: 'blur', e: ctx.e });

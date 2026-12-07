@@ -1,6 +1,6 @@
 import { ref, computed, watch, nextTick, toRefs, inject } from 'vue';
 import { InputValue, TdInputProps } from './../type';
-import { FormItemInjectionKey } from '../../form/consts';
+import { FormItemInjectionKey } from '../../form/constants';
 import { useVModel, useDisabled, useReadonly } from '@tdesign/shared-hooks';
 
 import { useLengthLimit } from './useLengthLimit';
@@ -18,7 +18,7 @@ export interface ExtendsTdInputProps extends TdInputProps {
 }
 
 export function useInput(props: ExtendsTdInputProps, expose: (exposed: Record<string, any>) => void) {
-  const { value, modelValue } = toRefs(props);
+  const { value, modelValue, onChange: onChangeRef } = toRefs(props);
   const inputValue = ref<InputValue>();
   const isComposition = ref(false);
   const compositionValue = ref<InputValue>();
@@ -26,12 +26,12 @@ export function useInput(props: ExtendsTdInputProps, expose: (exposed: Record<st
   const innerClickElement = ref();
   const disabled = useDisabled();
   const readonly = useReadonly();
-  const [innerValue, setInnerValue] = useVModel(value, modelValue, props.defaultValue, props.onChange);
+  const [innerValue, setInnerValue] = useVModel(value, modelValue, props.defaultValue, onChangeRef);
 
   const isHover = ref(false);
   const focused = ref(false);
   const renderType = ref(props.type);
-  const inputRef = ref<HTMLInputElement>(null);
+  const inputRef = ref<HTMLInputElement>();
 
   const limitParams = computed(() => ({
     value: [undefined, null].includes(innerValue.value) ? undefined : String(innerValue.value),

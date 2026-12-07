@@ -46,7 +46,17 @@ PR 在维护者审核通过后会合并，谢谢！
 - feat(组件名称): 处理问题或特性描述
 -->
 
+#### @tdesign-vue-next/nuxt
+<!--
+- feat(组件名称): 处理问题或特性描述
+-->
+
 #### @tdesign-vue-next/auto-import-resolver
+<!--
+- feat(组件名称): 处理问题或特性描述
+-->
+
+#### tdesign-mobile-vue
 <!--
 - feat(组件名称): 处理问题或特性描述
 -->

@@ -16,7 +16,7 @@ import TRangePanel from './components/panel/RangePanel';
 import { useRangeValue } from './hooks/useRangeValue';
 import { formatDate, getDefaultFormat, parseToDayjs } from '@tdesign/common-js/date-picker/format';
 import { subtractMonth, addMonth, extractTimeObj } from '@tdesign/common-js/date-picker/utils';
-import { dateCorrection } from './utils';
+import { dateCorrection, triggerMap } from './utils';
 
 export default defineComponent({
   name: 'TDateRangePickerPanel',
@@ -38,7 +38,7 @@ export default defineComponent({
   },
 
   setup(props: TdDateRangePickerPanelProps) {
-    const { value, year, month, time, cacheValue, isFirstValueSelected, onChange } = useRangeValue(props);
+    const { value, year, month, time, cacheValue, isFirstValueSelected, onRawChange } = useRangeValue(props);
 
     const formatRef = computed(() =>
       getDefaultFormat({
@@ -107,7 +107,7 @@ export default defineComponent({
 
       // 首次点击不关闭、确保两端都有有效值并且无时间选择器时点击后自动关闭
       if (nextValue.length === 2 && isFirstValueSelected.value) {
-        onChange?.(
+        onRawChange?.(
           formatDate(nextValue, {
             format: formatRef.value.format,
             autoSwap: true,
@@ -136,10 +136,6 @@ export default defineComponent({
     }) {
       const partialIndex = partial === 'start' ? 0 : 1;
 
-      const triggerMap = {
-        prev: 'arrow-previous',
-        next: 'arrow-next',
-      };
       const monthCountMap = { date: 1, week: 1, month: 12, quarter: 12, year: 120 };
       const monthCount = monthCountMap[props.mode] || 0;
       const current = new Date(year.value[partialIndex], month.value[partialIndex]);
@@ -224,7 +220,7 @@ export default defineComponent({
 
       // 首次点击不关闭、确保两端都有有效值并且无时间选择器时点击后自动关闭
       if (nextValue.length === 2 && isFirstValueSelected.value) {
-        onChange?.(
+        onRawChange?.(
           formatDate(nextValue, {
             format: formatRef.value.format,
             autoSwap: true,
@@ -256,7 +252,7 @@ export default defineComponent({
       if (!isArray(presetValue)) {
         console.error(`preset: ${preset} 预设值必须是数组!`);
       } else {
-        onChange?.(
+        onRawChange?.(
           formatDate(presetValue, {
             format: formatRef.value.format,
             autoSwap: true,
@@ -353,6 +349,7 @@ export default defineComponent({
       presets: props.presets,
       time: time.value,
       disableDate: props.disableDate,
+      range: props.range,
       firstDayOfWeek: props.firstDayOfWeek,
       timePickerProps: props.timePickerProps,
       enableTimePicker: props.enableTimePicker,

@@ -1,4 +1,4 @@
-import { computed, ref, defineComponent, toRefs, nextTick } from 'vue';
+import { computed, ref, defineComponent, toRefs, nextTick, ComputedRef } from 'vue';
 import props from './props';
 import { TdAutoCompleteProps } from './type';
 import TInput, { InputProps, StrInputProps } from '../input';
@@ -21,13 +21,13 @@ export default defineComponent({
   name: 'TAutoComplete',
   props,
   setup(props: TdAutoCompleteProps, { slots }) {
-    const { value, modelValue } = toRefs(props);
-    const [tValue, setTValue] = useVModel(value, modelValue, props.defaultValue, props.onChange);
+    const { value, modelValue, onChange: onChangeRef } = toRefs(props);
+    const [tValue, setTValue] = useVModel(value, modelValue, props.defaultValue, onChangeRef);
     const renderContent = useContent();
     const renderTNodeJSX = useTNodeJSX();
     const { classPrefix, SIZE } = useCommonClassName();
     const { globalConfig: global } = useConfig('input');
-    const isDisabled = useDisabled();
+    const isDisabled = useDisabled() as ComputedRef<boolean>;
     const isReadonly = useReadonly();
     const popupVisible = ref();
     const optionListRef = ref();

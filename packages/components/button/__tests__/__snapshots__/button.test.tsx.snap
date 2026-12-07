@@ -191,7 +191,6 @@ exports[`Button > props > :ghost[boolean] 2`] = `
 exports[`Button > props > :href[string] 1`] = `
 <a
   class="t-button t-button--variant-base t-button--theme-primary t-button--shape-rectangle"
-  disabled="false"
   href="https://tdesign.tencent.com/"
   tabindex="0"
   type="button"
@@ -208,8 +207,8 @@ exports[`Button > props > :href[string] 1`] = `
 
 exports[`Button > props > :loading[Button contains element \`.t-loading\`] 1`] = `
 <button
+  aria-disabled="true"
   class="t-button t-button--variant-base t-button--theme-primary t-button--shape-rectangle t-is-loading"
-  disabled=""
   href=""
   tabindex="0"
   type="button"
@@ -221,7 +220,6 @@ exports[`Button > props > :loading[Button contains element \`.t-loading\`] 1`] =
     <svg
       class="t-loading__gradient t-icon-loading"
       height="1em"
-      size="medium"
       version="1.1"
       viewBox="0 0 12 12"
       width="1em"
@@ -253,8 +251,8 @@ exports[`Button > props > :loading[Button contains element \`.t-loading\`] 1`] =
 
 exports[`Button > props > :loading[boolean] 1`] = `
 <button
+  aria-disabled="true"
   class="t-button t-button--variant-base t-button--theme-primary t-button--shape-rectangle t-is-loading"
-  disabled=""
   href=""
   tabindex="0"
   type="button"
@@ -266,7 +264,6 @@ exports[`Button > props > :loading[boolean] 1`] = `
     <svg
       class="t-loading__gradient t-icon-loading"
       height="1em"
-      size="medium"
       version="1.1"
       viewBox="0 0 12 12"
       width="1em"
@@ -315,8 +312,8 @@ exports[`Button > props > :loading[boolean] 2`] = `
 
 exports[`Button > props > :loadingProps[object] 1`] = `
 <button
+  aria-disabled="true"
   class="t-button t-button--variant-base t-button--theme-primary t-button--shape-rectangle t-is-loading"
-  disabled=""
   href=""
   tabindex="0"
   type="button"
@@ -328,7 +325,6 @@ exports[`Button > props > :loadingProps[object] 1`] = `
     <svg
       class="t-loading__gradient t-icon-loading"
       height="1em"
-      size="small"
       version="1.1"
       viewBox="0 0 12 12"
       width="1em"
@@ -518,7 +514,6 @@ exports[`Button > props > :tag[button/a/div] 1`] = `
 exports[`Button > props > :tag[button/a/div] 2`] = `
 <a
   class="t-button t-button--variant-base t-button--theme-primary t-button--shape-rectangle"
-  disabled="false"
   href=""
   tabindex="0"
   type="button"
@@ -536,7 +531,6 @@ exports[`Button > props > :tag[button/a/div] 2`] = `
 exports[`Button > props > :tag[button/a/div] 3`] = `
 <div
   class="t-button t-button--variant-base t-button--theme-primary t-button--shape-rectangle"
-  disabled="false"
   href=""
   tabindex="0"
   type="button"

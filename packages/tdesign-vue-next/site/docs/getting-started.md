@@ -1,6 +1,6 @@
 ---
 title: Vue Next for Web
-description: TDesign 适配桌面端的组件库，适合在 vue3.x 技术栈项目中使用。
+description: TDesign 适配桌面端的组件库，适合在 Vue3.x 技术栈项目中使用。
 ---
 
 ## 安装
@@ -19,7 +19,7 @@ npm i tdesign-vue-next
 
 ```html
 <!-- vue 3 -->
-<script src="https://unpkg.com/vue@next"></script>
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/tdesign-vue-next/dist/tdesign.min.css" />
 <script src="https://unpkg.com/tdesign-vue-next/dist/tdesign.min.js"></script>
 ...
@@ -167,35 +167,6 @@ export default defineNuxtConfig({
   // }
 });
 ```
-
-## 使用 AI 搜索
-
-站点接入 TDesign 知识库，您只需要点击菜单顶部的 `AI 搜索`按钮，即可开始通过站点的对话助手，对使用 TDesign 的问题进行对话式的互动。
-除了可以提问 TDesign 相关的内容，也可以提问和前端开发相关的内容。
-
-目前站点提供三种使用方式，分别是`对话式的提问`、`划词解释`以及`指定 API 示例代码生成`。
-
-### 对话式的提问
-
-即普通的对话聊天式输入。
-
-<img src="https://tdesign.gtimg.com/docs/ai-search-prompt.png" alt="ai-search-prompt" />
-
-### 划词解释
-
-在文档部分，选中任意文字，均可进行划词解释的使用。
-
-<img src="https://tdesign.gtimg.com/docs/ai-search-marking.png" alt="ai-search-marking" />
-
-### 指定 API 示例代码生成
-
-在组件的 API 部分，选中API本身，即可生成API的示例代码。
-
-<img src="https://tdesign.gtimg.com/docs/ai-search-api-1.png" alt="ai-search-api" />
-
-生成完毕后，会同时跳转`codesandbox`直接运行生成的示例代码，您可以在生成的链接中进行二次调试或功能的体验。
-
-<img src="https://tdesign.gtimg.com/docs/ai-search-api-2.png" alt="ai-search-api" />
 
 ###
 

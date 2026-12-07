@@ -1,5 +1,6 @@
-import { defineComponent, computed, ref } from 'vue';
-import { usePrefixClass, useConfig } from '@tdesign/shared-hooks';
+import { defineComponent, computed, ref, h } from 'vue';
+import { usePrefixClass, useConfig, useContent } from '@tdesign/shared-hooks';
+
 import props from '../paragraph-props';
 import TTooltip from '../../tooltip/index';
 
@@ -8,21 +9,33 @@ import type { TypographyEllipsis } from '../type';
 export default defineComponent({
   name: 'TEllipsis',
   components: { TTooltip },
-  props,
-  setup(props, { slots }) {
+  props: {
+    ...props,
+    renderCopy: Function,
+    /** 省略容器标签，Title 省略模式下为 h1~h6 */
+    tag: {
+      type: String,
+      default: 'div',
+    },
+    /** 文本容器标签，Title 省略模式下为 span */
+    contentTag: {
+      type: String,
+      default: 'p',
+    },
+  },
+  setup(props) {
     const COMPONENT_NAME = usePrefixClass('typography');
     const { globalConfig } = useConfig('typography');
+    const renderContent = useContent();
 
-    const content = computed(() => {
-      return props.content || slots?.default();
-    });
+    const content = computed(() => renderContent('default', 'content'));
 
     const ellipsisState = computed((): TypographyEllipsis => {
-      const ellipsis = props.ellipsis;
+      const ellipsis = typeof props.ellipsis === 'object' ? { ...props.ellipsis } : {};
       return {
         row: 1,
         expandable: false,
-        ...(typeof ellipsis === 'object' ? ellipsis : null),
+        ...{ ...ellipsis, placement: 'top-right' },
       };
     });
 
@@ -35,12 +48,16 @@ export default defineComponent({
         display: '-webkit-box',
         WebkitLineClamp: ellipsis.row,
         WebkitBoxOrient: 'vertical',
+        // 作为 flex 子项：清除 p/span 标签浏览器默认外边距，避免 align-items: flex-end 把复制/展开按钮顶到文字下一行
+        margin: 0,
+        // 展开后 overflow 变为 visible，防止长单词撑破容器（折叠态下 overflow: hidden 已使 flex 子项最小宽度为 0）
+        minWidth: 0,
       };
 
       if (isExpand.value) {
         def.overflow = 'visible';
         def.whiteSpace = 'normal';
-        def.display = 'initial';
+        def.display = 'block';
       }
       return def;
     });
@@ -58,13 +75,14 @@ export default defineComponent({
 
     const renderEllipsisExpand = () => {
       const { suffix } = ellipsisState.value;
-
+      const symbolStyle = {
+        textDecoration: 'none',
+        whiteSpace: 'nowrap',
+        flex: 1,
+        marginRight: props.renderCopy ? '8px' : 0,
+      };
       const moreNode = (
-        <span
-          class={`${COMPONENT_NAME.value}-ellipsis-symbol`}
-          onClick={onExpand}
-          style="text-decoration:none;white-space:nowrap;flex: 1;"
-        >
+        <span class={`${COMPONENT_NAME.value}-ellipsis-symbol`} onClick={onExpand} style={symbolStyle}>
           {suffix || globalConfig.value.expandText}
         </span>
       );
@@ -81,11 +99,7 @@ export default defineComponent({
       }
       if (expandable && isExpand.value && collapsible) {
         return (
-          <span
-            class={`${COMPONENT_NAME.value}-ellipsis-symbol`}
-            onClick={onCollapse}
-            style="text-decoration:none;white-space:nowrap;flex: 1;"
-          >
+          <span class={`${COMPONENT_NAME.value}-ellipsis-symbol`} onClick={onCollapse} style={symbolStyle}>
             {globalConfig.value.collapseText}
           </span>
         );
@@ -94,18 +108,12 @@ export default defineComponent({
 
     return () => {
       const { tooltipProps } = ellipsisState.value;
-      return (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-end',
-          }}
-        >
-          {tooltipProps && <TTooltip content={tooltipProps.content} placement="top-right"></TTooltip>}
-          <p style={props.ellipsis ? ellipsisStyles.value : {}}>{content.value}</p>
-          {renderEllipsisExpand()}
-        </div>
-      );
+      return h(props.tag, { style: { display: 'flex', alignItems: 'flex-end' } }, [
+        tooltipProps && <TTooltip {...tooltipProps}></TTooltip>,
+        h(props.contentTag, { style: props.ellipsis ? ellipsisStyles.value : {} }, content.value),
+        renderEllipsisExpand(),
+        props.renderCopy?.(),
+      ]);
     };
   },
 });

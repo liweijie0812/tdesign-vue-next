@@ -1,9 +1,9 @@
-import { nextTick } from 'vue';
+import { nextTick, Directive } from 'vue';
 import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { expect, vi } from 'vitest';
 import { Dropdown, DropdownMenu, DropdownItem, Button } from '@tdesign/components';
-import { DropdownOption } from '@tdesign/components/dropdown/type';
+import type { DropdownOption, TdDropdownProps } from '@tdesign/components/dropdown/type';
 import DropdownProps from '@tdesign/components/dropdown/props';
 import { sleep } from '@tdesign/internal-utils';
 
@@ -263,7 +263,9 @@ describe('Dropdown', () => {
 
   describe('events', () => {
     it(':onClick', async () => {
-      const onClick = vi.fn();
+      const onClick = vi.fn<NonNullable<TdDropdownProps['onClick']>>((dropdownItem) => {
+        expect(dropdownItem.content).toBe('Option 1');
+      });
       const options = [
         { content: 'Option 1', value: '1' },
         { content: 'Option 2', value: '2' },
@@ -287,7 +289,7 @@ describe('Dropdown', () => {
         await nextTick();
 
         expect(onClick).toHaveBeenCalled();
-        expect(onClick.mock.calls[0][0]).toMatchObject({ value: '1' });
+        expect(onClick.mock.calls[0][0]).toMatchObject({ content: 'Option 1', value: '1' });
         expect(onClick.mock.calls[0][1]).toHaveProperty('e');
       }
     });
@@ -639,7 +641,7 @@ describe('Dropdown', () => {
       it('calls popupProps["on-visible-change"] when hideAfterItemClick is true', async () => {
         const onVisibleChange = vi.fn();
         const options = [{ content: 'Option 1', value: '1' }];
-        const popupProps = { 'on-visible-change': onVisibleChange };
+        const popupProps = { 'on-visible-change': onVisibleChange } as any;
 
         const wrapper = mount(
           <Dropdown options={options} popupProps={popupProps} hideAfterItemClick={true} trigger="click">
@@ -709,7 +711,7 @@ describe('Dropdown', () => {
       it('calls popupProps["on-visible-change"] when visibility changes', async () => {
         const onVisibleChange = vi.fn();
         const options = [{ content: 'Option 1', value: '1' }];
-        const popupProps = { 'on-visible-change': onVisibleChange };
+        const popupProps = { 'on-visible-change': onVisibleChange } as any;
 
         const wrapper = mount(
           <Dropdown options={options} popupProps={popupProps} trigger="click">
@@ -752,6 +754,42 @@ describe('Dropdown', () => {
         // 验证 onVisibleChange 被调用两次（一次 true，一次 false）
         expect(onVisibleChange).toHaveBeenCalled();
       });
+    });
+
+    it('supports custom directives', async () => {
+      const vTest: Directive = {
+        mounted(el, binding) {
+          el.setAttribute('data-test', binding.value);
+        },
+      };
+
+      const wrapper = mount(
+        <Dropdown popupProps={{ visible: true }}>
+          {{
+            default: () => <Button>Menu</Button>,
+            dropdown: () => (
+              <DropdownMenu>
+                <DropdownItem v-test="foo">Option 1</DropdownItem>
+                <DropdownItem>Option 2</DropdownItem>
+              </DropdownMenu>
+            ),
+          }}
+        </Dropdown>,
+        {
+          global: {
+            directives: {
+              test: vTest,
+            },
+          },
+        },
+      );
+
+      await sleep(200);
+      const dropdownItems = document.querySelectorAll('.t-dropdown__item');
+      expect(dropdownItems[0]?.getAttribute('data-test')).toBe('foo');
+      expect(dropdownItems[1]?.getAttribute('data-test')).toBeNull();
+
+      wrapper.unmount();
     });
   });
 });

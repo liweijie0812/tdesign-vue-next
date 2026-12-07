@@ -1,4 +1,4 @@
-import { SetupContext, ref, computed, toRefs, Ref } from 'vue';
+import { SetupContext, ref, computed, toRefs, Ref, ComputedRef } from 'vue';
 import { pick, isObject } from 'lodash-es';
 
 import Input, { StrInputProps } from '../../input';
@@ -52,27 +52,27 @@ function getInputValue(value: TdSelectInputProps['value'], keys: TdSelectInputPr
 }
 
 export function useSingle(
-  props: TdSelectInputProps & { valueDisplayOptions: SelectInputValueDisplayOptions },
+  props: TdSelectInputProps & { valueDisplayOptions?: SelectInputValueDisplayOptions },
   context: SetupContext,
   popupRef: Ref<PopupInstanceFunctions>,
 ) {
-  const { value, keys, inputValue: propsInputValue } = toRefs(props);
+  const { value, keys, inputValue: propsInputValue, onInputChange } = toRefs(props);
   const classPrefix = usePrefixClass();
   const isSingleFocus = ref(props.autofocus);
   const inputRef = ref();
   const [inputValue, setInputValue] = useDefaultValue(
     propsInputValue,
     props.defaultInputValue ?? '',
-    props.onInputChange,
+    onInputChange,
     'inputValue',
   );
   const renderTNode = useTNodeJSX();
-  const disable = useDisabled();
+  const isDisable = useDisabled() as ComputedRef<boolean>;
   const isReadonly = useReadonly();
 
   const commonInputProps = computed<SelectInputCommonProperties>(() => ({
     ...pick(props, COMMON_PROPERTIES),
-    disabled: disable.value,
+    disabled: isDisable.value,
     readonly: isReadonly.value,
   }));
 
@@ -100,10 +100,11 @@ export function useSingle(
       autoWidth: props.autoWidth,
       readonly: !props.allowInput || isReadonly.value,
       placeholder: renderPlaceholder(singleValueDisplay),
-      suffixIcon: !disable.value && props.loading ? () => <Loading loading size="small" /> : props.suffixIcon,
+      suffixIcon: !isDisable.value && props.loading ? () => <Loading loading size="small" /> : props.suffixIcon,
       showClearIconOnEmpty: Boolean(
-        props.clearable && (inputValue.value || displayedValue) && !disable.value && !isReadonly.value,
+        props.clearable && (inputValue.value || displayedValue) && !isDisable.value && !isReadonly.value,
       ),
+      autocomplete: 'off',
       ...props.inputProps,
     };
 

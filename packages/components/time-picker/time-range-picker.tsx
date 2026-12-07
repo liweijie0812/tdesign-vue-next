@@ -1,10 +1,10 @@
-import { defineComponent, ref, toRefs, watch, computed } from 'vue';
+import { defineComponent, ref, toRefs, watch, computed, ComputedRef } from 'vue';
 import dayjs from 'dayjs';
 import { isArray } from 'lodash-es';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { TimeIcon as TdTimeIcon } from 'tdesign-icons-vue-next';
 
-import { RangeInputPopup, RangeInputPosition } from '../range-input';
+import { RangeInputPopup, RangeInputPosition, RangeInputProps } from '../range-input';
 import TimePickerPanel from './panel/time-picker-panel';
 
 import { TIME_PICKER_EMPTY } from '@tdesign/common-js/time-picker/const';
@@ -24,6 +24,7 @@ import {
   usePrefixClass,
   useCommonClassName,
   useEventForward,
+  useTNodeJSX,
 } from '@tdesign/shared-hooks';
 
 dayjs.extend(customParseFormat);
@@ -33,11 +34,12 @@ export default defineComponent({
   props: { ...props, rangeInputProps: Object, popupProps: Object },
   setup(props) {
     const COMPONENT_NAME = usePrefixClass('time-range-picker');
+    const renderTNodeJSX = useTNodeJSX();
     const { globalConfig } = useConfig('timePicker');
     const { STATUS } = useCommonClassName();
     const { TimeIcon } = useGlobalIcon({ TimeIcon: TdTimeIcon });
 
-    const disabled = useDisabled();
+    const isDisabled = useDisabled() as ComputedRef<boolean>;
     const currentPanelIdx = ref(undefined);
     const currentValue = ref<Array<string>>(TIME_PICKER_EMPTY);
     const isShowPanel = ref(false);
@@ -49,8 +51,8 @@ export default defineComponent({
         [STATUS.value.focused]: isShowPanel.value,
       },
     ]);
-    const { value, modelValue, allowInput, format } = toRefs(props);
-    const [innerValue, setInnerValue] = useVModel(value, modelValue, props.defaultValue, props.onChange as any);
+    const { value, modelValue, allowInput, format, onChange: onChangeRef } = toRefs(props);
+    const [innerValue, setInnerValue] = useVModel(value, modelValue, props.defaultValue, onChangeRef as any);
 
     const handleShowPopup = (visible: boolean, context: any) => {
       if (isReadOnly.value) return;
@@ -171,7 +173,7 @@ export default defineComponent({
     return () => (
       <div class={COMPONENT_NAME.value}>
         <RangeInputPopup
-          disabled={disabled.value}
+          disabled={isDisabled.value}
           popupVisible={isShowPanel.value}
           popupProps={{
             overlayInnerStyle: {
@@ -182,18 +184,21 @@ export default defineComponent({
           }}
           onInputChange={handleInputChange}
           inputValue={isShowPanel.value ? currentValue.value : innerValue.value ?? TIME_PICKER_EMPTY}
-          rangeInputProps={{
-            size: props.size,
-            clearable: props.clearable,
-            class: inputClasses.value,
-            value: isShowPanel.value ? currentValue.value : innerValue.value ?? undefined,
-            placeholder: props.placeholder || [globalConfig.value.placeholder, globalConfig.value.placeholder],
-            borderless: props.borderless,
-            suffixIcon: () => <TimeIcon />,
-            readonly: isReadOnly.value || !allowInput.value,
-            activeIndex: currentPanelIdx.value,
-            ...rangeInputEvents.value,
-          }}
+          rangeInputProps={
+            {
+              size: props.size,
+              clearable: props.clearable,
+              class: inputClasses.value,
+              value: isShowPanel.value ? currentValue.value : innerValue.value ?? undefined,
+              placeholder: props.placeholder || [globalConfig.value.placeholder, globalConfig.value.placeholder],
+              borderless: props.borderless,
+              prefixIcon: () => renderTNodeJSX('prefixIcon'),
+              suffixIcon: () => renderTNodeJSX('suffixIcon') || <TimeIcon />,
+              readonly: isReadOnly.value || !allowInput.value,
+              activeIndex: currentPanelIdx.value,
+              ...rangeInputEvents.value,
+            } as RangeInputProps & { class?: unknown }
+          }
           label={props.label}
           status={props.status}
           tips={props.tips}
@@ -207,7 +212,6 @@ export default defineComponent({
               isFooterDisplay={true}
               value={currentValue.value[currentPanelIdx.value || 0]}
               onChange={handleTimeChange}
-              onPick={handleOnPick}
               handleConfirmClick={handleClickConfirm}
               position={currentPanelIdx.value === 0 ? 'start' : 'end'}
               activeIndex={currentPanelIdx.value}

@@ -1,5 +1,5 @@
 import { defineComponent, computed, PropType } from 'vue';
-import { usePrefixClass } from '@tdesign/shared-hooks';
+import { usePrefixClass, useContent } from '@tdesign/shared-hooks';
 import props from './paragraph-props';
 import Ellipsis from './components/ellipsis';
 
@@ -12,19 +12,22 @@ export default defineComponent({
     },
     ...props,
   },
-  setup(props, { slots }) {
+  setup(props) {
     const COMPONENT_NAME = usePrefixClass('typography');
+    const renderContent = useContent();
     const content = computed(() => {
-      return props.content || slots?.default();
+      return renderContent('content', 'default');
     });
 
     return () => {
       return props.ellipsis ? (
-        <Ellipsis {...props} class={COMPONENT_NAME.value}>
+        <Ellipsis ellipsis={props.ellipsis} style={props.style} class={COMPONENT_NAME.value}>
           {content.value}
         </Ellipsis>
       ) : (
-        <p class={COMPONENT_NAME.value}>{content.value}</p>
+        <p class={COMPONENT_NAME.value} style={props.style}>
+          {content.value}
+        </p>
       );
     };
   },

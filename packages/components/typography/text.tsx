@@ -1,7 +1,7 @@
-import { computed, defineComponent, ref } from 'vue';
+import { computed, defineComponent, ref, h } from 'vue';
 import { useContent, usePrefixClass } from '@tdesign/shared-hooks';
 import props from './text-props';
-import copy from './utils/copy-to-clipboard';
+import { copy } from '@tdesign/shared-utils';
 import { CopyIcon, CheckIcon } from 'tdesign-icons-vue-next';
 import Ellipsis from './components/ellipsis';
 import TTooltip from '../tooltip';
@@ -14,7 +14,7 @@ import type { TdTooltipProps } from '../tooltip/type';
 export default defineComponent({
   name: 'TTypographyText',
   props,
-  setup(props, { slots }) {
+  setup(props) {
     const COMPONENT_NAME = usePrefixClass('typography');
     const { globalConfig } = useConfig('typography');
     const isCopied = ref(false);
@@ -28,7 +28,7 @@ export default defineComponent({
 
       function wrap(needed: boolean, Tag: string, styles: object = {}) {
         if (!needed) return;
-        currentContent = <Tag style={styles}>{currentContent}</Tag>;
+        currentContent = h(Tag, { style: styles }, [currentContent]);
       }
 
       wrap(strong, 'strong');
@@ -60,11 +60,9 @@ export default defineComponent({
       return null;
     });
 
-    const content = computed(() => {
-      return props.content || slots?.default();
-    });
+    const content = computed(() => renderContent('default', 'content'));
 
-    const renderCopy = () => {
+    const renderCopy = (afterEllipsis?: boolean) => {
       const { copyable } = props;
 
       let icon: any = isCopied.value ? () => <CheckIcon /> : () => <CopyIcon />;
@@ -86,7 +84,17 @@ export default defineComponent({
       }
       return (
         <TTooltip {...tooltipConf} content={tooltipText.value}>
-          <TButton icon={icon} shape="square" theme="primary" variant="text" onClick={(e) => onCopyClick(e, onCopy)} />
+          {afterEllipsis ? (
+            <span onClick={(e) => onCopyClick(e, onCopy)}>{icon()}</span>
+          ) : (
+            <TButton
+              icon={icon}
+              shape="square"
+              theme="primary"
+              variant="text"
+              onClick={(e) => onCopyClick(e, onCopy)}
+            />
+          )}
         </TTooltip>
       );
     };
@@ -119,9 +127,12 @@ export default defineComponent({
     return () => {
       const content = renderContent('default', 'content');
       return props.ellipsis ? (
-        <Ellipsis {...props} class={classList.value}>
+        <Ellipsis
+          ellipsis={props.ellipsis}
+          class={classList.value}
+          renderCopy={props.copyable ? () => renderCopy(true) : null}
+        >
           {wrapperDecorations(props, content)}
-          {props.copyable ? renderCopy() : null}
         </Ellipsis>
       ) : (
         <span class={classList.value}>

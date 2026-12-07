@@ -1,6 +1,5 @@
-import { ref, toRefs, watchEffect, computed, watch } from 'vue';
+import { ref, toRefs, computed, watch } from 'vue';
 import { useVModel } from '@tdesign/shared-hooks';
-import { isArray } from 'lodash-es';
 
 import { TdDateRangePickerProps } from '../type';
 import {
@@ -13,9 +12,10 @@ import {
 } from '@tdesign/common-js/date-picker/format';
 
 export function useRangeValue(props: TdDateRangePickerProps) {
-  const { value: valueFromProps, modelValue } = toRefs(props);
+  const { value: valueFromProps, modelValue, onChange: onChangeRef } = toRefs(props);
 
-  const [value, onChange] = useVModel(valueFromProps, modelValue, props.defaultValue, props.onChange);
+  const [rawValue, onRawChange] = useVModel(valueFromProps, modelValue, props.defaultValue, onChangeRef);
+  const value = computed(() => (Array.isArray(rawValue.value) ? rawValue.value : []));
 
   const formatRef = computed(() =>
     getDefaultFormat({
@@ -32,11 +32,11 @@ export function useRangeValue(props: TdDateRangePickerProps) {
   }
 
   // warning invalid value
-  if (!isArray(value.value)) {
-    console.error(`typeof value: ${value.value} must be Array!`);
-  } else if (!isValidDate(value.value, formatRef.value.format)) {
+  if (!Array.isArray(rawValue.value)) {
+    console.error(`typeof value: ${rawValue.value} must be Array!`);
+  } else if (!isValidDate(rawValue.value, formatRef.value.format)) {
     console.error(
-      `value: ${value.value} is invalid dateTime! Check whether the value is consistent with format: ${formatRef.value.format}`,
+      `value: ${rawValue.value} is invalid dateTime! Check whether the value is consistent with format: ${formatRef.value.format}`,
     );
   }
 
@@ -74,25 +74,28 @@ export function useRangeValue(props: TdDateRangePickerProps) {
     },
   );
 
-  // 输入框响应 value 变化
-  watchEffect(() => {
-    if (!value.value) {
-      cacheValue.value = [];
-      return;
-    }
-    if (!isValidDate(value.value, formatRef.value.format)) return;
+  watch(
+    value,
+    (newValue) => {
+      if (!rawValue.value) {
+        cacheValue.value = [];
+        return;
+      }
+      if (!isValidDate(newValue, formatRef.value.format)) return;
 
-    cacheValue.value = formatDate(value.value, {
-      format: formatRef.value.valueType,
-      targetFormat: formatRef.value.format,
-    });
-    time.value = formatTime(
-      value.value,
-      formatRef.value.format,
-      formatRef.value.timeFormat,
-      props.defaultTime,
-    ) as string[];
-  });
+      cacheValue.value = formatDate(newValue, {
+        format: formatRef.value.valueType,
+        targetFormat: formatRef.value.format,
+      });
+      time.value = formatTime(
+        newValue,
+        formatRef.value.format,
+        formatRef.value.timeFormat,
+        props.defaultTime,
+      ) as string[];
+    },
+    { immediate: true },
+  );
 
   return {
     year,
@@ -101,6 +104,6 @@ export function useRangeValue(props: TdDateRangePickerProps) {
     time,
     isFirstValueSelected,
     cacheValue,
-    onChange,
+    onRawChange,
   };
 }

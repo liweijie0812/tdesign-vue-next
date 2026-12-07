@@ -2,6 +2,7 @@ import { onBeforeUnmount, onMounted, computed, defineComponent, nextTick, onUpda
 import { CloseIcon as TdCloseIcon } from 'tdesign-icons-vue-next';
 import {
   useConfig,
+  useAttach,
   useContent,
   useTNodeJSX,
   useTeleport,
@@ -41,7 +42,8 @@ export default defineComponent({
     const isMounted = ref(false);
 
     // teleport容器
-    const teleportElement = useTeleport(() => props.attach);
+    const attach = useAttach('drawer', () => props.attach);
+    const teleportElement = useTeleport(attach);
 
     const confirmBtnAction = (e: MouseEvent) => {
       props.onConfirm?.({ e });
@@ -60,7 +62,6 @@ export default defineComponent({
         [`${COMPONENT_NAME.value}--attach`]: props.showInAttachedElement,
         [`${COMPONENT_NAME.value}--without-mask`]: !props.showOverlay,
       },
-      props.drawerClassName,
     ]);
 
     const sizeValue = computed(() => {
@@ -84,6 +85,7 @@ export default defineComponent({
     const wrapperClasses = computed(() => [
       `${COMPONENT_NAME.value}__content-wrapper`,
       `${COMPONENT_NAME.value}__content-wrapper--${props.placement}`,
+      props.drawerClassName,
     ]);
 
     const parentNode = computed<HTMLElement>(() => drawerEle.value?.parentNode as HTMLElement);
@@ -95,6 +97,8 @@ export default defineComponent({
     }));
 
     const handleEscKeydown = (e: KeyboardEvent) => {
+      // 中文输入法组合态下按 ESC 仅用于取消候选词，不应关闭抽屉
+      if (e.key === 'Escape' && e.isComposing) return;
       if (
         (props.closeOnEscKeydown ?? globalConfig.value.closeOnEscKeydown) &&
         e.key === 'Escape' &&
@@ -114,13 +118,10 @@ export default defineComponent({
         styleEl.value?.parentNode?.removeChild?.(styleEl.value);
         styleEl.value = null;
       }, 150);
-      nextTick(() => {
-        drawerEle.value?.focus?.();
-      });
     };
 
+    const TRANSITION_CSS_MARGIN = 'transition: margin 300ms cubic-bezier(0.7, 0.3, 0.1, 1) 0s;';
     const createStyleEl = () => {
-      if (!styleEl.value) return;
       const hasScrollBar = window.innerWidth > document.documentElement.clientWidth;
       const scrollWidth = hasScrollBar ? getScrollbarWidth() : 0;
       styleEl.value = document.createElement('style');
@@ -128,7 +129,7 @@ export default defineComponent({
       styleEl.value.innerHTML = `
         html body {
           overflow-y: hidden;
-          transition: margin 300ms cubic-bezier(0.7, 0.3, 0.1, 1) 0s;
+          ${TRANSITION_CSS_MARGIN}
           ${props.mode === 'push' ? '' : `width: calc(100% - ${scrollWidth}px);`}
         }
       `;
@@ -138,7 +139,7 @@ export default defineComponent({
       if (props.mode !== 'push') return;
       nextTick(() => {
         if (!parentNode.value) return;
-        parentNode.value.style.cssText = 'transition: margin 300ms cubic-bezier(0.7, 0.3, 0.1, 1) 0s;';
+        parentNode.value.style.cssText = TRANSITION_CSS_MARGIN;
       });
     };
 
@@ -147,9 +148,9 @@ export default defineComponent({
       if (!parentNode.value || props.mode !== 'push') return;
       const marginValueData = {
         left: { name: 'margin-left', value: sizeValue.value },
-        right: { name: 'margin-right', value: `-${sizeValue.value}` },
+        right: { name: 'margin-left', value: `-${sizeValue.value}` },
         top: { name: 'margin-top', value: sizeValue.value },
-        bottom: { name: 'margin-bottom', value: `-${sizeValue.value}` },
+        bottom: { name: 'margin-top', value: `-${sizeValue.value}` },
       }[props.placement];
       if (isVisible.value) {
         parentNode.value.style.setProperty(marginValueData.name, marginValueData.value);
@@ -203,7 +204,12 @@ export default defineComponent({
           if (destroyOnCloseVisible.value) {
             destroyOnCloseVisible.value = false;
           }
-          setTimeout(() => (destroyOnCloseVisible.value = true), 300);
+          // 首次加载（初始化）且为关闭状态时，无需等待动画，立即设置 destroyOnCloseVisible，避免初始 DOM 存在
+          if (!isMounted.value) {
+            destroyOnCloseVisible.value = true;
+          } else {
+            setTimeout(() => (destroyOnCloseVisible.value = true), 300);
+          }
         }
         return;
       }
@@ -217,6 +223,7 @@ export default defineComponent({
       setTimeout(() => (isVisible.value = value));
     };
 
+    // 防滚动穿透：注入 html body { overflow-y: hidden } 锁滚动样式
     const addStyleElToHead = () => {
       if (
         !props.showInAttachedElement &&
@@ -233,16 +240,25 @@ export default defineComponent({
       }
     };
 
+    watch(isVisible, (value) => {
+      if (value) {
+        addStyleElToHead();
+      } else {
+        clearStyleEl();
+      }
+    });
+
     watch(
       () => props.visible,
       (value) => {
         if (isServer) return;
         if (value) {
-          addStyleElToHead();
           props.onBeforeOpen?.();
         } else {
-          clearStyleEl();
           props.onBeforeClose?.();
+          nextTick(() => {
+            drawerEle.value?.focus?.();
+          });
         }
 
         updateVisibleState(value);
@@ -280,6 +296,10 @@ export default defineComponent({
 
     const shouldRender = computed(() => {
       if (!isMounted.value) {
+        // 如果开启了 destroyOnClose 且当前处于 destroyOnCloseVisible 状态，初始化时不应渲染内容
+        if (props.destroyOnClose && destroyOnCloseVisible.value) {
+          return false;
+        }
         return !props.lazy;
       } else {
         return isVisible.value || !destroyOnCloseVisible.value;
@@ -294,7 +314,7 @@ export default defineComponent({
       const defaultFooter = getDefaultFooter();
 
       return (
-        <Teleport disabled={!props.attach || !teleportElement.value} to={teleportElement.value}>
+        <Teleport disabled={!attach.value || !teleportElement.value} to={teleportElement.value}>
           <div
             ref={drawerEle}
             class={drawerClasses.value}

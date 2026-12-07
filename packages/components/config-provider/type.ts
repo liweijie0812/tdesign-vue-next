@@ -9,8 +9,9 @@ import { CalendarController } from '../calendar';
 import { ButtonProps } from '../button';
 import { FormErrorMessage } from '../form';
 import { ImageProps } from '../image';
+import { LoadingProps } from '../loading';
 import { MessageOptions } from '../message';
-import { TNode, SizeEnum } from '../common';
+import { TNode, SizeEnum, AttachNode } from '../common';
 
 export interface TdConfigProviderProps {
   /**
@@ -32,6 +33,10 @@ export interface GlobalConfigProvider {
    * 动画效果控制，`ripple` 指波纹动画， `expand` 指展开动画，`fade` 指渐变动画。默认为 `{ include: ['ripple','expand','fade'], exclude: [] }`
    */
   animation?: Partial<Record<'include' | 'exclude', Array<AnimationType>>>;
+  /**
+   * 浮层挂载节点，可统一设置或按 imageViewer、popup、dialog、drawer 分别设置。组件的 attach 属性优先于全局配置；未配置时保持各组件原有的默认挂载行为
+   */
+  attach?: AttachNode | { imageViewer?: AttachNode; popup?: AttachNode; dialog?: AttachNode; drawer?: AttachNode };
   /**
    * 自动填充组件全局配置
    */
@@ -106,6 +111,10 @@ export interface GlobalConfigProvider {
    * 列表组件全局配置
    */
   list?: ListConfig;
+  /**
+   * 加载中组件全局配置
+   */
+  loading?: LoadingConfig;
   /**
    * 消息组件全局配置
    */
@@ -234,9 +243,8 @@ export interface CalendarConfig {
   monthRadio?: string;
   /**
    * 语言配置，“月”选择描述文本。示例：`'{month} 月'`
-   * @default ''
    */
-  monthSelection?: string;
+  monthSelection?: string | ((data: { month: number }) => string);
   /**
    * 语言配置，“显示周末”描述文本
    * @default ''
@@ -318,6 +326,11 @@ export interface ChatConfig {
    * @default ''
    */
   dislikeTipText?: string;
+  /**
+   * 语言配置，“分享”占位描述文本
+   * @default ''
+   */
+  shareTipText?: string;
   /**
    * 语言配置，“复制代码”占位描述文本
    * @default ''
@@ -536,6 +549,15 @@ export interface DialogConfig {
    * 确认按钮主题色，即 Dialog 的 `theme` 和 确认按钮的 `theme` 映射关系。示例：{ danger: 'danger' }
    */
   confirmBtnTheme?: { default: string; info: string; warning: string; danger: string; success: string };
+  /**
+   * 全局配置的对话框位置，垂直水平居中显示 和 靠近顶部（top:20%）显示
+   * @default top
+   */
+  placement?: 'top' | 'center';
+  /**
+   * 对话框层级，默认为 2500
+   */
+  zIndex?: number;
 }
 
 export interface DrawerConfig {
@@ -652,6 +674,11 @@ export interface ImageViewerConfig {
    */
   originalSizeTipText?: string;
   /**
+   * 全局语言配置，默认为 “预览”
+   * @default ''
+   */
+  previewText?: string;
+  /**
    * 全局语言配置，默认为 “旋转”
    * @default ''
    */
@@ -683,6 +710,8 @@ export interface ListConfig {
    */
   loadingText?: string;
 }
+
+export interface LoadingConfig extends LoadingProps {}
 
 export interface MessageConfig extends MessageOptions {}
 

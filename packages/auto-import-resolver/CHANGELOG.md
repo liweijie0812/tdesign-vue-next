@@ -1,3 +1,27 @@
+## 🌈 0.1.8 `2026-09-01`
+
+- 修复 v-loading 等指令方式不生效的问题 @Wesley-0808 ([#6918](https://github.com/Tencent/tdesign-vue-next/pull/6918))
+
+## 🌈 0.1.7 `2026-06-09`
+
+### 🚀 Features
+
+- 图标自动解析导入新增 `Divider1` 、`Keyboard1` 和 `VoiceWave` 三个图标
+- mobile-vue 自动解析导入 `Segmented ` 和 `Typography` 组件
+
+## 🌈 0.1.6 `2026-01-31`
+
+### 🐞 Bug Fixes
+
+- 修复 mobile-vue 自动导入  ActionSheetPlugin、 DrawerPlugin 和 ToastPlugin 三个插件无效 @liweijie0812 ([#6369](https://github.com/Tencent/tdesign-vue-next/pull/6369))
+
+## 🌈 0.1.5 `2026-01-23`
+
+### 🚀 Features
+
+- 解析图标导入新增 217 个与人工智能、文档、徽标和文件相关的图标 @uyarn ([#6367](https://github.com/Tencent/tdesign-vue-next/pull/6367))
+- 新增解析 `useChat` `useAgentToolcall` `useAgentState` 三个 Hook 方法 @liweijie0812 ([#6272](https://github.com/Tencent/tdesign-vue-next/pull/6272))
+
 ## 🌈 0.1.4 `2025-11-18` 
 
 ### 🐞 Bug Fixes

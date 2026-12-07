@@ -1,6 +1,5 @@
 import { computed, defineComponent, getCurrentInstance, h, VNode } from 'vue';
 import { CloseIcon as TdCloseIcon } from 'tdesign-icons-vue-next';
-import { isString } from 'lodash-es';
 import tinycolor from 'tinycolor2';
 
 import props from './props';
@@ -11,6 +10,7 @@ import {
   useGlobalIcon,
   usePrefixClass,
   useCommonClassName,
+  getTextFromVNode,
 } from '@tdesign/shared-hooks';
 
 import { Styles } from '../common';
@@ -104,15 +104,14 @@ export default defineComponent({
 
     const renderTitle = (tagContent: string) => {
       const vProps = vnode.props || {};
+
       if (Reflect.has(vProps, 'title')) {
+        if (vProps.title === false) return undefined;
+        if (vProps.title === true) return tagContent || undefined;
         return vProps.title || undefined;
       }
 
-      if (tagContent) {
-        return tagContent;
-      }
-
-      return undefined;
+      return tagContent || undefined;
     };
 
     return () => {
@@ -123,7 +122,7 @@ export default defineComponent({
       // 图标
       const icon = renderTNodeJSX('icon');
 
-      const title = renderTitle(isString(tagContent) ? tagContent : '');
+      const title = renderTitle(getTextFromVNode(tagContent));
 
       return (
         <div class={tagClass.value} style={tagStyle.value} onClick={handleClick}>

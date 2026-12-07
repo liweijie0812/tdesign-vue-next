@@ -1,5 +1,6 @@
-import { defineComponent, ref, toRefs, inject, watch, computed } from 'vue';
+import { defineComponent, ref, toRefs, inject, watch, computed, ComputedRef } from 'vue';
 import { isString } from 'lodash-es';
+import { Check1Icon as TdCheck1Icon, Remove1Icon as TdRemove1Icon } from 'tdesign-icons-vue-next';
 import props from './props';
 import {
   useVModel,
@@ -9,9 +10,10 @@ import {
   useReadonly,
   usePrefixClass,
   useCommonClassName,
+  useGlobalIcon,
 } from '@tdesign/shared-hooks';
 
-import { CheckboxGroupInjectionKey } from './consts';
+import { CheckboxGroupInjectionKey } from './constants';
 import useCheckboxLazyLoad from './hooks/useCheckboxLazyLoad';
 import useKeyboardEvent from './hooks/useKeyboardEvent';
 
@@ -26,18 +28,22 @@ export default defineComponent({
     data: Object,
   },
   setup(props) {
+    const { Check1Icon, Remove1Icon } = useGlobalIcon({
+      Check1Icon: TdCheck1Icon,
+      Remove1Icon: TdRemove1Icon,
+    });
     const labelRef = ref<HTMLElement>();
     if (props.needRipple) {
       useRipple(labelRef);
     }
     const { STATUS } = useCommonClassName();
 
-    const { checked, modelValue, lazyLoad } = toRefs(props);
+    const { checked, modelValue, lazyLoad, onChange: onChangeRef } = toRefs(props);
     const [innerChecked, setInnerChecked] = useVModel(
       checked,
       modelValue,
       props.defaultChecked,
-      props.onChange,
+      onChangeRef,
       'checked',
     );
 
@@ -88,7 +94,7 @@ export default defineComponent({
     const afterDisabled = computed(() => {
       return checkboxGroupData?.value.disabled;
     });
-    const isDisabled = useDisabled({ beforeDisabled, afterDisabled });
+    const isDisabled = useDisabled({ beforeDisabled, afterDisabled }) as ComputedRef<boolean>;
 
     //  Checkbox.readonly > CheckboxGroup.readonly > Form.readonly
     const afterReadonly = computed(() => {
@@ -124,7 +130,7 @@ export default defineComponent({
     );
 
     const handleChange = (e: Event) => {
-      if (isReadonly.value) return;
+      if (isReadonly.value || isDisabled.value) return;
       const checked = !tChecked.value;
       setInnerChecked(checked, { e });
       if (checkboxGroupData?.value.handleCheckboxChange) {
@@ -175,7 +181,9 @@ export default defineComponent({
                   class={`${COMPONENT_NAME.value}__input`}
                   key="input-span"
                   onClick={props.stopLabelTrigger && handleChange} // stopLabelTrigger 情况下，仍需保证真正的 input 触发 change
-                />,
+                >
+                  {tIndeterminate.value ? <Remove1Icon /> : <Check1Icon />}
+                </span>,
                 <span class={`${COMPONENT_NAME.value}__label`} key="label">
                   {renderContent('default', 'label')}
                 </span>,

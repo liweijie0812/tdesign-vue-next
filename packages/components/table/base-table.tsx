@@ -14,7 +14,7 @@ import {
 } from '@tdesign/shared-hooks';
 import useAffix from './hooks/useAffix';
 import Loading from '../loading';
-import TBody, { extendTableProps } from './components/tbody';
+import TBody, { extendTableProps, TableBodyProps } from './components/tbody';
 import { BaseTableProps } from './types';
 
 import useStyle, { formatCSSUnit } from './hooks/useStyle';
@@ -164,8 +164,8 @@ export default defineComponent({
     const dividerBottom = computed(() => {
       if (!props.bordered) return 0;
       const bottomRect = bottomContentRef.value?.getBoundingClientRect();
-      const paginationRect = paginationRef.value?.getBoundingClientRect();
-      return (bottomRect?.height || 0) + (paginationRect?.height || 0);
+      const paginationHeight = paginationRef.value?.clientHeight;
+      return (bottomRect?.height || 0) + (paginationHeight || 0);
     });
 
     // 行高亮
@@ -323,17 +323,20 @@ export default defineComponent({
     const scrollToElement = (params: ComponentScrollToElementParams) => {
       let { index } = params;
       if (!index && index !== 0) {
-        if (!params.key) {
+        if (params.key === undefined || params.key === null) {
           log.error('Table', 'scrollToElement: one of `index` or `key` must exist.');
           return;
         }
         index = tableData.value?.findIndex((item) => get(item, props.rowKey) === params.key);
         if (index < 0) {
           log.error('Table', `${params.key} does not exist in data, check \`rowKey\` or \`data\` please.`);
+          return;
         }
       }
       if (virtualConfig.isVirtualScroll.value) {
-        virtualConfig.scrollToElement({ ...params, index: index + 1 });
+        const headerHeight = tableElmRef.value?.querySelector('thead')?.offsetHeight ?? 0;
+        // The virtual scroll hook sums through its index; only rows before the target contribute to its offset.
+        virtualConfig.scrollToElement({ ...params, index: index - 1, top: (params.top ?? 0) - headerHeight });
       } else {
         // 执行普通的滚动
         // 获取 tbody
@@ -418,7 +421,6 @@ export default defineComponent({
           offsetBottom={0}
           {...getAffixProps(props.horizontalScrollAffixedBottom)}
           style={{ marginTop: `-${scrollbarWidth.value * 2}px` }}
-          horizontalScrollAffixedBottom
           ref={horizontalScrollAffixRef}
         >
           <div
@@ -577,7 +579,11 @@ export default defineComponent({
         '-moz-transform': translate,
         '-webkit-transform': translate,
       };
-      const tableBodyProps = {
+      const inheritedTableBodyProps = pick(
+        props as unknown as Record<string, unknown>,
+        extendTableProps,
+      ) as Partial<TableBodyProps>;
+      const tableBodyProps: Record<string, unknown> = {
         classPrefix,
         ellipsisOverlayClassName: tableSize.value !== 'medium' ? sizeClassNames[tableSize.value] : '',
         rowAndColFixedPosition: rowAndColFixedPosition.value,
@@ -593,7 +599,7 @@ export default defineComponent({
         tableContentElm: tableContentRef.value,
         handleRowMounted: virtualConfig.handleRowMounted,
         renderExpandedRow: props.renderExpandedRow,
-        ...pick(props, extendTableProps),
+        ...inheritedTableBodyProps,
         // 内部使用分页信息必须取 innerPagination
         pagination: innerPagination.value,
         attach: props.attach,
@@ -628,7 +634,7 @@ export default defineComponent({
                 {...{ ...headProps, thWidthList: columnResizable ? thWidthList.value : {} }}
               />
             )}
-            <TBody v-slots={context.slots} ref={tableBodyRef} {...tableBodyProps} />
+            <TBody v-slots={context.slots} ref={tableBodyRef} {...(tableBodyProps as unknown as TableBodyProps)} />
             <TFoot
               v-slots={context.slots}
               rowKey={props.rowKey}

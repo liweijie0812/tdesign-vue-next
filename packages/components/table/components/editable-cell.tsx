@@ -1,4 +1,4 @@
-import { computed, defineComponent, onMounted, PropType, ref, SetupContext, toRefs, watch } from 'vue';
+import { computed, defineComponent, onMounted, onUnmounted, PropType, ref, SetupContext, toRefs, watch } from 'vue';
 import { get, set, isFunction, cloneDeep, isObject } from 'lodash-es';
 import { Edit1Icon as TdEdit1Icon } from 'tdesign-icons-vue-next';
 import {
@@ -22,6 +22,11 @@ export interface OnEditableChangeContext<T> extends PrimaryTableRowEditContext<T
   validateEdit: (trigger: 'self' | 'parent') => Promise<true | AllValidateResult[]>;
 }
 
+/** EditableCell 实例类型，包含暴露的方法 */
+export interface EditableCellInstance {
+  clearValidateCellData: () => void;
+}
+
 export interface EditableCellProps {
   rowKey: string;
   row: TableRowData;
@@ -35,6 +40,10 @@ export interface EditableCellProps {
   readonly?: boolean;
   errors?: AllValidateResult[];
   cellEmptyContent?: TdBaseTableProps['cellEmptyContent'];
+  /** 单元格唯一标识，用于实例注册 */
+  cellKey?: string;
+  /** 单元格实例变化回调，用于注册/注销实例 */
+  onCellInstanceChange?: (cellKey: string, instance: EditableCellInstance | null) => void;
   /** 编辑数据时触发 */
   onChange?: (context: PrimaryTableRowEditContext<TableRowData>) => void;
   /** 校验结束后触发 */
@@ -71,18 +80,21 @@ export default defineComponent({
     onValidate: Function as PropType<EditableCellProps['onValidate']>,
     onRuleChange: Function as PropType<EditableCellProps['onRuleChange']>,
     onEditableChange: Function as PropType<EditableCellProps['onEditableChange']>,
+    cellKey: String,
+    onCellInstanceChange: Function as PropType<EditableCellProps['onCellInstanceChange']>,
   },
 
   emits: ['update-edited-cell'],
 
   setup(props: EditableCellProps, context: SetupContext) {
     const { row, col } = toRefs(props);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const tableEditableCellRef = ref(null);
     const isKeepEditMode = computed(() => col.value.edit?.keepEditMode);
+    // 标志位：用于阻止 clearValidateCellData 执行时 documentClickHandler 的触发
+    const isClearingValidate = ref(false);
     const isEdit = ref(isKeepEditMode.value || props.col.edit?.defaultEditable || false);
     const editValue = ref();
-    const errorList = ref<AllValidateResult[]>();
+    // 使用 props.errors 初始化，保证虚拟滚动下单元格重新挂载时能恢复已有校验状态
+    const errorList = ref<AllValidateResult[]>(props.errors);
     const classPrefix = usePrefixClass();
 
     const { Edit1Icon } = useGlobalIcon({ Edit1Icon: TdEdit1Icon });
@@ -301,7 +313,30 @@ export default defineComponent({
       }
     };
 
+    const editableComponentProps = computed(() => {
+      const customListeners = { ...editOnListeners.value };
+      delete customListeners.onChange;
+      col.value.edit?.abortEditOnEvent?.forEach((eventName) => {
+        delete customListeners[eventName];
+      });
+      const mergedProps = { ...componentProps.value, ...listeners.value, ...customListeners };
+      // 退出编辑事件已包含校验，只有独立的 blur 触发需要补充校验。
+      if (col.value.edit?.validateTrigger === 'blur' && !listeners.value?.onBlur) {
+        const onBlur = mergedProps.onBlur;
+        mergedProps.onBlur = (...args: any[]) => {
+          onBlur?.(...args);
+          validateEdit('self');
+        };
+      }
+      return mergedProps;
+    });
+
     const documentClickHandler = (e: MouseEvent) => {
+      // 标志位为 true 时跳过执行，避免 clearValidateCellData 时触发
+      if (isClearingValidate.value) {
+        isClearingValidate.value = false;
+        return;
+      }
       if (!col.value.edit || !col.value.edit.component) return;
       if (!isEdit.value) return;
       // @ts-ignore some browser is also only support e.path
@@ -333,9 +368,30 @@ export default defineComponent({
       e.stopPropagation();
     };
 
+    const clearValidateCellData = () => {
+      isClearingValidate.value = true;
+      errorList.value = [];
+    };
+
+    // 暴露给父组件的实例
+    const exposedInstance: EditableCellInstance = {
+      clearValidateCellData,
+    };
+
     onMounted(() => {
       if (props.col.edit?.defaultEditable || props.col.edit?.keepEditMode) {
         enterEdit();
+      }
+      // 注册实例到父组件
+      if (props.cellKey && props.onCellInstanceChange) {
+        props.onCellInstanceChange(props.cellKey, exposedInstance);
+      }
+    });
+
+    onUnmounted(() => {
+      // 注销实例
+      if (props.cellKey && props.onCellInstanceChange) {
+        props.onCellInstanceChange(props.cellKey, null);
       }
     });
 
@@ -387,6 +443,8 @@ export default defineComponent({
       },
     );
 
+    context.expose(exposedInstance);
+
     return () => {
       if (props.readonly) {
         return cellNode.value;
@@ -406,30 +464,17 @@ export default defineComponent({
         return null;
       }
       const errorMessage = errorList.value?.[0]?.message;
-      const tmpEditOnListeners = { ...editOnListeners.value };
-      delete tmpEditOnListeners.onChange;
-      // remove conflict events
-      if (col.value.edit?.abortEditOnEvent?.length) {
-        col.value.edit.abortEditOnEvent.forEach((onEventName) => {
-          if (tmpEditOnListeners[onEventName]) {
-            delete tmpEditOnListeners[onEventName];
-          }
-        });
-      }
       return (
         <div
           class={props.tableBaseClass.cellEditWrap}
           onClick={(e: MouseEvent) => {
             e.stopPropagation();
           }}
-          ref="tableEditableCellRef"
         >
           <Component
             status={errorMessage ? errorList.value?.[0]?.type || 'error' : undefined}
             tips={errorMessage}
-            {...componentProps.value}
-            {...listeners.value}
-            {...tmpEditOnListeners}
+            {...editableComponentProps.value}
             value={editValue.value}
             onChange={onEditChange}
           />

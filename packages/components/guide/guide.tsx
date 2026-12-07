@@ -20,12 +20,21 @@ export default defineComponent({
     const LOCK_CLASS = usePrefixClass('guide--lock');
     const { globalConfig } = useConfig('guide');
 
-    const { current, modelValue, hideCounter, hidePrev, hideSkip, steps, zIndex } = toRefs(props);
+    const {
+      current,
+      modelValue,
+      hideCounter,
+      hidePrev,
+      hideSkip,
+      steps,
+      zIndex,
+      onChange: onChangeRef,
+    } = toRefs(props);
     const [innerCurrent, setInnerCurrent] = useVModel(
       current,
       modelValue,
       props.defaultCurrent,
-      props.onChange,
+      onChangeRef,
       'current',
     );
 
@@ -42,7 +51,7 @@ export default defineComponent({
     // dialog ref
     const dialogTooltipRef = ref<HTMLElement>();
     // ! popup ref 不确定这里的类型是否完全正确
-    const popupTooltipRef = ref<InstanceType<typeof Popup>>();
+    const popupTooltipRef = ref();
     // 是否开始展示
     const actived = ref<boolean>(false);
     // 步骤总数

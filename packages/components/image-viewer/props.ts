@@ -4,14 +4,14 @@
  * 该文件为脚本自动生成文件，请勿随意修改。如需修改请联系 PMC
  * */
 
-import { PropType } from 'vue';
 import { TdImageViewerProps } from './type';
+import { PropType } from 'vue';
 
 export default {
   /** 指定挂载节点。数据类型为 String 时，会被当作选择器处理，进行节点查询。示例：'body' 或 () => document.body */
   attach: {
     type: [String, Function] as PropType<TdImageViewerProps['attach']>,
-    default: 'body' as TdImageViewerProps['attach'],
+    default: undefined as TdImageViewerProps['attach'],
   },
   /** 是否展示关闭按钮，值为 `true` 显示默认关闭按钮；值为 `false` 则不显示关闭按钮；也可以完全自定义关闭按钮 */
   closeBtn: {
@@ -108,7 +108,7 @@ export default {
   },
   /** 隐藏/显示预览，非受控属性 */
   defaultVisible: Boolean,
-  /** 层级，默认为 2000 */
+  /** 层级，默认为 3000 */
   zIndex: {
     type: Number,
   },

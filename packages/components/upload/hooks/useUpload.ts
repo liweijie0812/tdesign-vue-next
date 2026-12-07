@@ -18,12 +18,22 @@ export type ValidateParams = Parameters<TdUploadProps['onValidate']>[0];
 /**
  * 上传组件全部逻辑，方便脱离 UI，自定义 UI 组件
  */
-export default function useUpload(props: TdUploadProps) {
+export default function useUpload(props: TdUploadProps): any {
   const inputRef = ref<HTMLInputElement>();
   // TODO: Form 表单控制上传组件是否禁用
-  const { disabled, autoUpload, isBatchUpload, multiple, files, modelValue, defaultFiles } = toRefs(props);
+  const {
+    disabled,
+    autoUpload,
+    isBatchUpload,
+    multiple,
+    files,
+    modelValue,
+    defaultFiles,
+    onChange: onChangeRef,
+  } = toRefs(props);
   const { globalConfig, t, classPrefix } = useConfig('upload');
-  const [uploadValue, setUploadValue] = useVModel(files, modelValue, defaultFiles.value, props.onChange, 'files');
+  const [rawValue, setRawValue] = useVModel(files, modelValue, defaultFiles.value, onChangeRef, 'files');
+  const uploadValue = computed(() => (Array.isArray(rawValue.value) ? rawValue.value : []));
   const xhrReq = ref<{ files: UploadFile[]; xhrReq: XMLHttpRequest }[]>([]);
   const toUploadFiles = ref<UploadFile[]>([]);
   const sizeOverLimitMessage = ref('');
@@ -60,7 +70,7 @@ export default function useUpload(props: TdUploadProps) {
 
   const uploadFilePercent = (params: { file: UploadFile; percent: number }) => {
     const { file, percent } = params;
-    const operationUploadFiles = autoUpload.value ? toUploadFiles : uploadValue;
+    const operationUploadFiles = autoUpload.value ? toUploadFiles : rawValue;
     const index = operationUploadFiles.value.findIndex((item) => file.raw === item.raw);
     operationUploadFiles.value[index] = { ...operationUploadFiles.value[index], percent };
   };
@@ -84,7 +94,7 @@ export default function useUpload(props: TdUploadProps) {
     });
     // 单选或多文件替换，需要清空上一次上传成功的文件
     if (!props.multiple || props.isBatchUpload) {
-      setUploadValue([], {
+      setRawValue([], {
         trigger: 'progress-fail',
         e: p.event,
         file: p.files[0],
@@ -128,7 +138,7 @@ export default function useUpload(props: TdUploadProps) {
   const handleNotAutoUpload = (toFiles: UploadFile[]) => {
     const tmpFiles = props.multiple && !isBatchUpload.value ? uploadValue.value.concat(toFiles) : toFiles;
     if (!tmpFiles.length) return;
-    setUploadValue(tmpFiles, {
+    setRawValue(tmpFiles, {
       trigger: 'add',
       index: uploadValue.value.length,
       file: toFiles[0],
@@ -226,6 +236,7 @@ export default function useUpload(props: TdUploadProps) {
     const notUploadedFiles = uploadValue.value.filter((t) => t.status !== 'success');
     const files = autoUpload.value ? toFiles || toUploadFiles.value : notUploadedFiles;
     if (!files || !files.length) return;
+    const isAutoUploadAppend = props.autoUpload && props.multiple && !props.isBatchUpload;
     uploading.value = true;
     xhrReq.value = [];
     upload({
@@ -234,7 +245,7 @@ export default function useUpload(props: TdUploadProps) {
       method: props.method,
       name: props.name,
       withCredentials: props.withCredentials,
-      uploadedFiles: uploadValue.value,
+      uploadedFiles: isAutoUploadAppend ? [] : uploadValue.value,
       toUploadFiles: files,
       multiple: props.multiple,
       isBatchUpload: isBatchUpload.value,
@@ -258,7 +269,11 @@ export default function useUpload(props: TdUploadProps) {
       ({ status, data, list, failedFiles }) => {
         uploading.value = false;
         if (status === 'success') {
-          setUploadValue([...data.files], {
+          // 自动追加模式在完成时合并当前列表，保留上传期间对已有附件的修改。
+          if (isAutoUploadAppend) {
+            data.files = uploadValue.value.concat(data.files);
+          }
+          setRawValue([...data.files], {
             trigger: 'add',
             file: data.files[0],
           });
@@ -306,16 +321,17 @@ export default function useUpload(props: TdUploadProps) {
     if (props.isBatchUpload || !props.multiple) {
       toUploadFiles.value = [];
       props.onWaitingUploadFilesChange?.({ files: [], trigger: 'remove' });
-      setUploadValue([], changePrams);
+      setRawValue([], changePrams);
     } else if (!props.autoUpload) {
-      uploadValue.value.splice(p.index, 1);
-      setUploadValue([...uploadValue.value], changePrams);
+      const newVal = [...uploadValue.value];
+      newVal.splice(p.index, 1);
+      setRawValue(newVal, changePrams);
     } else {
       // autoUpload 场景下， p.index < uploadValue.length 表示移除已经上传成功的文件；反之表示移除待上传列表文件
-      // eslint-disable-next-line
       if (p.index < uploadValue.value.length) {
-        uploadValue.value.splice(p.index, 1);
-        setUploadValue([...uploadValue.value], changePrams);
+        const newVal = [...uploadValue.value];
+        newVal.splice(p.index, 1);
+        setRawValue(newVal, changePrams);
       } else {
         toUploadFiles.value.splice(p.index - uploadValue.value.length, 1);
         toUploadFiles.value = [...toUploadFiles.value];
@@ -341,7 +357,7 @@ export default function useUpload(props: TdUploadProps) {
     if (autoUpload.value) {
       toUploadFiles.value = [];
     } else {
-      setUploadValue(
+      setRawValue(
         uploadValue.value.map((item) => {
           if (item.status !== 'success') {
             return { ...item, status: 'waiting' };

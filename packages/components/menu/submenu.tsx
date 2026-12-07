@@ -15,7 +15,14 @@ import {
   Transition,
 } from 'vue';
 import { isFunction } from 'lodash-es';
-import { useRipple, useContent, useTNodeJSX, usePrefixClass, useCollapseAnimation } from '@tdesign/shared-hooks';
+import {
+  useRipple,
+  useContent,
+  useTNodeJSX,
+  usePrefixClass,
+  useCollapseAnimation,
+  useKeepAnimation,
+} from '@tdesign/shared-hooks';
 
 import props from './submenu-props';
 import { TdMenuInterface, TdSubMenuInterface, TdMenuItem } from './types';
@@ -27,8 +34,16 @@ import { TdSubmenuProps } from './type';
 
 export default defineComponent({
   name: 'TSubmenu',
-  props,
-  setup(props: TdSubmenuProps, { attrs, slots }) {
+  props: {
+    ...props,
+    expandType: String,
+  },
+  setup(
+    props: TdSubmenuProps & {
+      expandType?: string;
+    },
+    { slots },
+  ) {
     const classPrefix = usePrefixClass();
     const renderTNodeJSX = useTNodeJSX();
     const renderContent = useContent();
@@ -41,7 +56,7 @@ export default defineComponent({
     const submenu = inject<TdSubMenuInterface>('TdSubmenu', {});
     const { setSubPopup, closeParentPopup, cancelHideTimer } = submenu;
 
-    const mode = computed(() => attrs.expandType || menu.mode.value);
+    const mode = computed(() => props.expandType || menu.mode.value);
 
     const menuItems = ref([]); // 因composition-api的缺陷，不用reactive， 详见：https://github.com/vuejs/composition-api/issues/637
     const isActive = computed(() => activeValues.value.indexOf(props.value) > -1);
@@ -60,6 +75,8 @@ export default defineComponent({
     const subPopupRef = ref<HTMLElement>();
     const submenuRef = ref<HTMLElement>();
     const transitionClass = usePrefixClass('slide-down');
+    const { keepExpand } = useKeepAnimation();
+    const { beforeEnter, enter, afterEnter, beforeLeave, leave, afterLeave } = useCollapseAnimation();
     useRipple(submenuRef, rippleColor);
 
     // 存储 setTimeout 的 timer ID，用于清除定时器
@@ -75,6 +92,18 @@ export default defineComponent({
         clearTimeout(hideTimer.value);
         hideTimer.value = null;
       }
+    };
+
+    const handlePlacementChange = ({ placement }: { placement: string }) => {
+      const spacerEl = popupWrapperRef.value;
+      if (!spacerEl) return;
+
+      const prefixClassName = `${classPrefix.value}-menu__spacer`;
+      const isBottom = placement.startsWith('bottom');
+      const isTop = placement.startsWith('top');
+
+      spacerEl.classList.toggle(`${prefixClassName}--bottom`, isBottom);
+      spacerEl.classList.toggle(`${prefixClassName}--top`, isTop);
     };
 
     const classes = computed(() => [
@@ -117,6 +146,19 @@ export default defineComponent({
         [`${classPrefix.value}-fake-arrow--active`]: isOpen.value,
       },
     ]);
+
+    const hasMenuParent = () => {
+      let parent = instance?.parent;
+
+      while (parent) {
+        if (/^T(?:HeadMenu|Menu|Submenu)$/i.test(parent.type?.name ?? '')) {
+          return true;
+        }
+        parent = parent.parent;
+      }
+
+      return false;
+    };
 
     provide<TdSubMenuInterface>(
       'TdSubmenu',
@@ -265,17 +307,45 @@ export default defineComponent({
           ref={popupWrapperRef}
           class={[
             `${classPrefix.value}-menu__spacer`,
-            `${classPrefix.value}-menu__spacer--${!isNested.value && isHead ? 'top' : 'left'}`,
+            {
+              [`${classPrefix.value}-menu__spacer--left`]: isNested.value || !isHead,
+            },
           ]}
           onMouseenter={handleEnterPopup}
           onMouseleave={handleMouseLeavePopup}
         >
-          <ul class={`${classPrefix.value}-menu__popup-wrapper`}>{renderContent('default', 'content')}</ul>
+          <ul
+            class={[
+              `${classPrefix.value}-menu__popup-wrapper`,
+              {
+                [`${classPrefix.value}-menu__popup-overflow`]: isHead,
+              },
+            ]}
+          >
+            {renderContent('default', 'content')}
+          </ul>
         </div>
       );
 
       const slots = {
         content: () => popupWrapper,
+      };
+
+      // 合并 popperOptions，保留原有的 modifiers
+      const existingModifiers = (props.popupProps?.popperOptions as any)?.modifiers || [];
+      const popperOptions = {
+        ...props.popupProps?.popperOptions,
+        modifiers: [
+          {
+            name: 'onPlacementChange',
+            enabled: true,
+            phase: 'main',
+            fn: ({ state }: any) => {
+              handlePlacementChange({ placement: state.placement });
+            },
+          },
+          ...existingModifiers,
+        ],
       };
 
       const realPopup = (
@@ -285,6 +355,7 @@ export default defineComponent({
           overlayClassName={[...overlayClassName.value]}
           visible={popupVisible.value}
           placement={placement}
+          popperOptions={popperOptions}
           v-slots={slots}
         >
           <div ref={submenuRef} class={submenuClass.value}>
@@ -312,7 +383,7 @@ export default defineComponent({
         icon,
         <span class={[`${classPrefix.value}-menu__content`]}>{renderTNodeJSX('title', { silent: true })}</span>,
         <FakeArrow
-          overlayClassName={/menu/i.test(instance?.parent.proxy.$options.name) ? arrowClass.value : null}
+          overlayClassName={hasMenuParent() ? arrowClass.value : null}
           overlayStyle={{ transform: `rotate(${needRotate ? -90 : 0}deg)` }}
         />,
       ];
@@ -324,17 +395,6 @@ export default defineComponent({
       const hasContent = slots.content || slots.default;
       const icon = renderTNodeJSX('icon');
       const child = renderContent('default', 'content');
-      let parent = instance.parent;
-      let paddingLeft = 44;
-
-      while (parent && parent.type.name !== 'TMenu') {
-        if (parent.type.name === 'TSubmenu') {
-          paddingLeft += 16;
-        }
-        parent = parent.parent;
-      }
-
-      const { beforeEnter, enter, afterEnter, beforeLeave, leave, afterLeave } = useCollapseAnimation();
 
       const needRotate = mode.value === 'popup' && isNested.value;
 
@@ -351,14 +411,15 @@ export default defineComponent({
         </div>,
         <Transition
           name={transitionClass.value}
-          onBeforeEnter={beforeEnter}
-          onEnter={enter}
-          onAfterEnter={afterEnter}
-          onBeforeLeave={beforeLeave}
-          onLeave={leave}
-          onAfterLeave={afterLeave}
+          css={keepExpand.value}
+          onBeforeEnter={keepExpand.value ? beforeEnter : undefined}
+          onEnter={keepExpand.value ? enter : undefined}
+          onAfterEnter={keepExpand.value ? afterEnter : undefined}
+          onBeforeLeave={keepExpand.value ? beforeLeave : undefined}
+          onLeave={keepExpand.value ? leave : undefined}
+          onAfterLeave={keepExpand.value ? afterLeave : undefined}
         >
-          <ul v-show={isOpen.value} class={subClass.value} style={{ '--padding-left': `${paddingLeft}px` }}>
+          <ul v-show={isOpen.value} class={subClass.value}>
             {child}
           </ul>
         </Transition>,
@@ -368,7 +429,7 @@ export default defineComponent({
         icon,
         <span class={[`${classPrefix.value}-menu__content`]}>{renderTNodeJSX('title', { silent: true })}</span>,
         <FakeArrow
-          overlayClassName={/menu/i.test(parent.proxy.$options.name) ? arrowClass.value : null}
+          overlayClassName={hasMenuParent() ? arrowClass.value : null}
           overlayStyle={{ transform: `rotate(${needRotate ? -90 : 0}deg)`, 'margin-left': 'auto' }}
         />,
       ];
@@ -401,6 +462,7 @@ export default defineComponent({
     // Cleanup timers on unmount to prevent memory leaks
     onBeforeUnmount(() => {
       clearTimers();
+      menu?.vMenu?.remove(props.value);
     });
 
     return () => {

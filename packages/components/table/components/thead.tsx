@@ -8,6 +8,7 @@ import TEllipsis from './ellipsis';
 import { formatClassNames } from '../utils';
 import { RowAndColFixedPosition, BaseTableColumns, ThRowspanAndColspan } from '../types';
 import { AttachNode } from '../../common';
+import type { TooltipProps } from '../../tooltip';
 
 export interface TheadProps {
   classPrefix: string;
@@ -34,7 +35,7 @@ export interface TheadProps {
     onColumnMouseover: (e: MouseEvent, col: BaseTableCol<TableRowData>) => void;
     onColumnMousedown: (e: MouseEvent, col: BaseTableCol<TableRowData>, index: number) => void;
   };
-  resizable?: Boolean;
+  resizable?: boolean;
   attach?: AttachNode;
   showColumnShadow?: { left: boolean; right: boolean };
 }
@@ -66,7 +67,7 @@ export default defineComponent({
     const theadClasses = computed(() => [
       tableHeaderClasses.header,
       {
-        [tableHeaderClasses.fixed]: Boolean(props.maxHeight || props.height),
+        [tableHeaderClasses.fixed]: props.isFixedHeader,
         [tableBaseClass.bordered]: props.bordered && props.isMultipleHeader,
         [tableHeaderClasses.multipleHeader]: props.isMultipleHeader,
       },
@@ -160,7 +161,7 @@ export default defineComponent({
             ];
             const withoutChildren = !col.children?.length;
             const width = withoutChildren && thWidthList?.[col.colKey] ? `${thWidthList?.[col.colKey]}px` : undefined;
-            const styles = { ...(thStyles.style || {}), width };
+            const styles = { ...thStyles.style, width };
             const innerTh = renderTitle(slots, col, index);
             const resizeColumnListener =
               props.resizable || !canDragSort
@@ -182,7 +183,21 @@ export default defineComponent({
                     },
                   }
                 : {};
-            const content = isFunction(col.ellipsisTitle) ? col.ellipsisTitle(h, { col, colIndex: index }) : undefined;
+            const ellipsisTitleConfig =
+              col.ellipsisTitle &&
+              typeof col.ellipsisTitle === 'object' &&
+              'props' in col.ellipsisTitle &&
+              'content' in col.ellipsisTitle
+                ? col.ellipsisTitle
+                : undefined;
+            const content = ellipsisTitleConfig
+              ? ellipsisTitleConfig.content(h, { col, colIndex: index })
+              : isFunction(col.ellipsisTitle)
+              ? col.ellipsisTitle(h, { col, colIndex: index })
+              : undefined;
+            const tooltipProps =
+              ellipsisTitleConfig?.props ??
+              (typeof col.ellipsisTitle === 'object' ? (col.ellipsisTitle as TooltipProps) : undefined);
             const isEllipsis = col.ellipsisTitle !== undefined ? Boolean(col.ellipsisTitle) : Boolean(col.ellipsis);
             const attrs = (isFunction(col.attrs) ? col.attrs({ ...colParams, type: 'th' }) : col.attrs) || {};
             if (col.colspan > 1) {
@@ -204,7 +219,7 @@ export default defineComponent({
                       placement="bottom"
                       attach={props.attach || (theadRef.value ? () => getTableNode(theadRef.value) : undefined)}
                       tooltipContent={content && (() => content)}
-                      tooltipProps={typeof col.ellipsisTitle === 'object' ? col.ellipsisTitle : undefined}
+                      tooltipProps={tooltipProps}
                       overlayClassName={props.ellipsisOverlayClassName}
                       classPrefix={props.classPrefix}
                     >

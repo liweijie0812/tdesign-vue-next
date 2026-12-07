@@ -5,6 +5,82 @@ toc: false
 spline: explain
 ---
 
+## 🌈 0.7.0 `2026-09-09`
+
+### 🚨 Breaking Changes
+
+- The underlying Web Components dependencies were migrated to `@tdesign/web-components-chat`; tdesign-vue-next was set as a peerDependency to resolve issues such as style overrides @RSS1102 @LzhengH ([#6957](https://github.com/Tencent/tdesign-vue-next/pull/6957))
+
+### 🚀 Features
+
+- `ChatEngine`: Added generative UI capabilities, including native A2UI protocol support, Catalog, Registry, custom components, Action execution, and two-way data binding. Supports rendering and streaming updates of JSON-render schemas through AG-UI Activity.
+
+### 🐞 Bug Fixes
+
+- Fixed the issue where theme configurations were overridden by default settings @uyarn ([#6957](https://github.com/Tencent/tdesign-vue-next/pull/6957))
+- `Chat`: Resolved the problem where the old callback continued to be invoked after the chat component was updated @engvuchen ([#6931](https://github.com/Tencent/tdesign-vue-next/pull/6931))
+- `ChatMarkdown`: Fixed the issue with indentation styles in reference scenarios not matching expectations @RSS1102 ([#6957](https://github.com/Tencent/tdesign-vue-next/pull/6957))
+- `ChatSender`: Improved component compatibility @uyarn ([#6839](https://github.com/Tencent/tdesign-vue-next/pull/6839))
+
+### 📝 Documentation
+
+- Added usage guides for generative UI, along with examples for json-render, A2UI, and external panels @uyarn ([#6957](https://github.com/Tencent/tdesign-vue-next/pull/6957))
+
+## 🌈 0.6.0 `2026-07-16`
+
+###  🚀 Features
+
+- `ChatEngine`: Supports the latest AGUI protocol @lLzhengH
+
+### 🐞 Bug Fixes
+
+- `ChatMarkdown`: 
+  - Fixed the issue of conflicts arising from the default global instance usage of markdown components @RSS1102 @uyarn ([#6791](https://github.com/Tencent/tdesign-vue-next/pull/6791))
+- `ChatContent`: Fixed the XSS vulnerability in this component @uyarn ([#6698](https://github.com/Tencent/tdesign-vue-next/pull/6698))
+- `ChatSender`: Fixed the problem where pressing Enter while using mixed input modes in the Safari browser would trigger sending immediately @goldjunkrat ([#6808](https://github.com/Tencent/tdesign-vue-next/pull/6808))
+
+## 🌈 0.5.2 `2026-03-27`
+
+### 🚀 Features
+
+- `ChatSender`: Added `sendBtnDisabled` to control whether the send button is disabled @zydemail ([#6494](https://github.com/Tencent/tdesign-vue-next/pull/6494))
+
+### 🐞 Bug Fixes
+
+- Fixed an issue where component types were lost when using global imports @liweijie0812 ([#6470](https://github.com/Tencent/tdesign-vue-next/pull/6470))
+- `ChatSender`:
+  - The `suffix` parameter now supports configuration in the format `[{ name: 'uploadImage', uploadProps: {...} }]` @RSS1102 ([#6519](https://github.com/Tencent/tdesign-vue-next/pull/6519))
+  - Using `suffix` with `attachment` will be deprecated soon; it’s recommended to use `uploadAttachment` instead @RSS1102 ([#6519](https://github.com/Tencent/tdesign-vue-next/pull/6519))
+- `Chatbot`: The `input-prefix` setting in `senderProps` no longer takes effect @RSS1102 ([#6519](https://github.com/Tencent/tdesign-vue-next/pull/6519))
+
+## 🌈 0.5.1 `2026-03-09`
+
+### 🐞 Bug Fixes
+
+- `Attachments`: Fixed an issue with the display of image attachments @uyarn ([#6472](https://github.com/Tencent/tdesign-vue-next/pull/6472))
+- `ChatMarkdown`: Fixed an issue where linked URLs in Markdown did not open properly @uyarn ([#6472](https://github.com/Tencent/tdesign-vue-next/pull/6472))
+
+## 🌈 0.5.0 `2026-03-05`
+
+### 🚨 Breaking Changes
+
+- `ChatAction`: Renamed to `ChatActionbar` for dialogue operations. @zydemail ([#6150](https://github.com/Tencent/tdesign-vue-next/pull/6150))
+- `Chat`: Renamed to `ChatList` @zydemail ([#6150](https://github.com/Tencent/tdesign-vue-next/pull/6150))
+
+### 🚀 New Features
+
+- `Attachments`: Added a new `Attachments` component for displaying file attachments. @zydemail ([#6150](https://github.com/Tencent/tdesign-vue-next/pull/6150))
+- `ChatEngine`: Added a headless enigne core `ChatEngine`. @zydemail ([#6150](https://github.com/Tencent/tdesign-vue-next/pull/6150))
+- `ChatMarkdown`: Introduced a `ChatMarkdown` component for rendering Markdown content, supporting advanced streaming rendering capabilities including various formats like Mermaid. @zydemail ([#6150](https://github.com/Tencent/tdesign-vue-next/pull/6150))
+- `ChatMessage`: Added a `ChatMessage` component for displaying individual messages in chat conversations. @zydemail ([#6150](https://github.com/Tencent/tdesign-vue-next/pull/6150))
+- `ChatThinking`: A component for representing thought processes, similar to the original `ChatReasoning` function. @zydemail ([#6150](https://github.com/Tencent/tdesign-vue-next/pull/6150))
+- `Chatbot`: Added a `Chatbot` component for intelligent dialogue systems, useful for quickly integrating AI applications such as customer service and Q&A systems. @zydemail ([#6150](https://github.com/Tencent/tdesign-vue-next/pull/6150))
+
+### 📝 Documentation
+
+- All new components are implemented using Web Components. For style customization, refer to [Custom Styles](https://tdesign.tencent.com/chat/custom-style).
+- If there is a need for multi-language configuration, it is recommended to continue using [version 0.4.x](https://0_4_6-tdesign-vue-next-chat.surge.sh/chat/getting-started)
+
 ## 🌈 0.4.6 `2025-09-12` 
 
 ### 🐞 Bug Fixes

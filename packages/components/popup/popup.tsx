@@ -15,7 +15,15 @@ import {
   Transition,
   watch,
 } from 'vue';
-import { useVModel, useContent, useTNodeJSX, usePrefixClass, useCommonClassName } from '@tdesign/shared-hooks';
+import {
+  useAttach,
+  useVModel,
+  useContent,
+  useTNodeJSX,
+  usePrefixClass,
+  useCommonClassName,
+  useKeepAnimation,
+} from '@tdesign/shared-hooks';
 
 import { off, on, once, isServer } from '@tdesign/shared-utils';
 import setStyle from '@tdesign/common-js/utils/setStyle';
@@ -26,11 +34,15 @@ import { PopupTriggerEvent, TdPopupProps } from './type';
 const POPUP_ATTR_NAME = 'data-td-popup';
 const POPUP_PARENT_ATTR_NAME = 'data-td-popup-parent';
 
+function isEscapeKey(ev: KeyboardEvent) {
+  return ev.key === 'Escape' || ev.code === 'Escape' || ev.keyCode === 27;
+}
+
 /**
  * @param id
  * @param upwards query upwards poppers
  */
-function getPopperTree(id: number | string, upwards?: boolean): Element[] {
+function getPopperTree(id: number | string, upwards?: boolean, root: Document | ShadowRoot = document): Element[] {
   const list = [] as any;
   const selectors = [POPUP_PARENT_ATTR_NAME, POPUP_ATTR_NAME];
 
@@ -44,7 +56,8 @@ function getPopperTree(id: number | string, upwards?: boolean): Element[] {
   return list;
 
   function recurse(id: number | string) {
-    const children = document.querySelectorAll(`[${selectors[0]}="${id}"]`);
+    const selector = `[${selectors[0]}="${id}"]`;
+    const children = Array.from(new Set([...root.querySelectorAll(selector), ...document.querySelectorAll(selector)]));
     children.forEach((el) => {
       list.push(el);
       const childId = el.getAttribute(selectors[1]);
@@ -53,6 +66,11 @@ function getPopperTree(id: number | string, upwards?: boolean): Element[] {
       }
     });
   }
+}
+
+function isEventInside(element: Element | undefined, ev: Event) {
+  if (!element) return false;
+  return ev.composedPath().includes(element) || element.contains(ev.target as Node);
 }
 
 const parentKey = Symbol() as InjectionKey<{
@@ -90,16 +108,11 @@ export default defineComponent({
     },
   },
   setup(props, { expose }) {
-    const { visible: propVisible, modelValue } = toRefs(props);
-    const [visible, setVisible] = useVModel(
-      propVisible,
-      modelValue,
-      props.defaultVisible,
-      props.onVisibleChange,
-      'visible',
-    );
+    const { visible: propVisible, modelValue, onVisibleChange } = toRefs(props);
+    const [visible, setVisible] = useVModel(propVisible, modelValue, props.defaultVisible, onVisibleChange, 'visible');
     const renderTNodeJSX = useTNodeJSX();
     const renderContent = useContent();
+    const attach = useAttach('popup', () => props.attach, 'body');
 
     /** popperjs instance */
     let popper: ReturnType<typeof createPopper>;
@@ -107,15 +120,15 @@ export default defineComponent({
     let showTimeout: any;
     let hideTimeout: any;
 
-    const triggerEl = ref<HTMLElement>(null);
-    const overlayEl = ref<HTMLElement>(null);
-    const popperEl = ref<HTMLElement>(null);
-    const containerRef = ref<typeof Container>(null);
+    const triggerEl = ref<HTMLElement>();
+    const overlayEl = ref<HTMLElement>();
+    const popperEl = ref<HTMLElement>();
+    const containerRef = ref<typeof Container>();
     const isOverlayHover = ref(false);
 
     const arrowStyle = ref<CSSProperties>({});
 
-    const id = typeof process !== 'undefined' && process.env?.TEST ? '' : Date.now().toString(36);
+    const id = Date.now().toString(36);
     const parent = inject(parentKey, undefined);
 
     provide(parentKey, {
@@ -125,6 +138,8 @@ export default defineComponent({
 
     const prefixCls = usePrefixClass('popup');
     const { STATUS: commonCls } = useCommonClassName();
+    const { keepExpand, keepFade } = useKeepAnimation();
+    const keepPopupAnimation = computed(() => (props.expandAnimation ? keepExpand.value : keepFade.value));
     const delay = computed(() => {
       const delay = props.trigger !== 'hover' ? [0, 0] : [].concat(props.delay ?? [250, 150]);
       return {
@@ -215,8 +230,7 @@ export default defineComponent({
           !isServer && on(document, 'mousedown', onDocumentMouseDown, true);
           if (props.trigger === 'focus') {
             once(triggerEl.value, 'keydown', (ev: KeyboardEvent) => {
-              const code = typeof process !== 'undefined' && process.env?.TEST ? '27' : 'Escape';
-              if (ev.code === code) {
+              if (isEscapeKey(ev)) {
                 hide(ev);
               }
             });
@@ -433,21 +447,25 @@ export default defineComponent({
     }
 
     function onDocumentMouseDown(ev: MouseEvent) {
+      const root = (popperEl.value?.getRootNode() || triggerEl.value?.getRootNode()) as Document | ShadowRoot;
+
       // click content
-      if (popperEl.value?.contains(ev.target as Node)) {
+      if (isEventInside(popperEl.value, ev)) {
         return;
       }
 
       // click trigger element
-      if (triggerEl.value?.contains(ev.target as Node)) {
+      if (isEventInside(triggerEl.value, ev)) {
         return;
       }
 
       // ignore upwards
-      const activedPopper = getPopperTree(id).find((el) => el.contains(ev.target as Node));
+      const activedPopper = getPopperTree(id, false, root).find((el) => isEventInside(el, ev));
       if (
         activedPopper &&
-        getPopperTree(activedPopper.getAttribute(POPUP_PARENT_ATTR_NAME), true).some((el) => el === popperEl.value)
+        getPopperTree(activedPopper.getAttribute(POPUP_PARENT_ATTR_NAME), true, root).some(
+          (el) => el === popperEl.value,
+        )
       ) {
         return;
       }
@@ -459,7 +477,8 @@ export default defineComponent({
       isOverlayHover.value = false;
       if (props.trigger !== 'hover' || triggerEl.value.contains(ev.target as Node)) return;
 
-      const isCursorOverlaps = getPopperTree(id).some((el) => {
+      const root = (popperEl.value?.getRootNode() || triggerEl.value?.getRootNode()) as Document | ShadowRoot;
+      const isCursorOverlaps = getPopperTree(id, false, root).some((el) => {
         const rect = el.getBoundingClientRect();
 
         return ev.x > rect.x && ev.x < rect.x + rect.width && ev.y > rect.y && ev.y < rect.y + rect.height;
@@ -489,8 +508,9 @@ export default defineComponent({
       // 防止多次触发添加截流
       const debounceOnScrollBottom = debounce((e) => props.onScrollToBottom?.({ e }), 100);
 
-      // windows 下 scrollTop 会出现小数，这里取整
-      if (clientHeight + Math.floor(scrollTop) === scrollHeight) {
+      // 页面缩放时，scrollTop/clientHeight/scrollHeight 可能出现小数，使用容差值进行比较
+      // When page is zoomed, scrollTop/clientHeight/scrollHeight may have decimal values, use tolerance for comparison
+      if (Math.abs(clientHeight + scrollTop - scrollHeight) < 1) {
         // touch bottom
         debounceOnScrollBottom(e);
       }
@@ -500,7 +520,6 @@ export default defineComponent({
     return () => {
       const content = renderTNodeJSX('content');
       const hidePopup = props.hideEmptyPopup && ['', undefined, null].includes(content);
-
       const overlay =
         visible.value || !props.destroyOnClose ? (
           <div
@@ -558,13 +577,14 @@ export default defineComponent({
             }
           }}
           visible={visible.value}
-          attach={props.attach}
+          attach={attach.value}
         >
           {{
             content: () => (
               <Transition
                 name={`${prefixCls.value}--animation${props.expandAnimation ? '-expand' : ''}`}
                 appear
+                css={keepPopupAnimation.value}
                 onEnter={updatePopper}
                 onAfterLeave={destroyPopper}
               >

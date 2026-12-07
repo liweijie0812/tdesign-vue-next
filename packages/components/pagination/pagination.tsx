@@ -19,7 +19,7 @@ import {
 } from '@tdesign/shared-hooks';
 
 import TInputNumber from '../input-number';
-import { Select } from '../select';
+import { Select, type TdSelectProps } from '../select';
 import TInputAdornment from '../input-adornment';
 import props from './props';
 import { usePaginationClasses, useMoreAction } from './hooks';
@@ -35,20 +35,20 @@ export default defineComponent({
   props,
 
   setup(props: TdPaginationProps) {
-    const { modelValue, pageSize, current } = toRefs(props);
+    const { modelValue, pageSize, current, onCurrentChange, onPageSizeChange } = toRefs(props);
     const renderTNodeJSX = useTNodeJSX();
     const [innerCurrent, setInnerCurrent] = useVModel(
       current,
       modelValue,
       props.defaultCurrent,
-      props.onCurrentChange,
+      onCurrentChange,
       'current',
     );
 
     const [innerPageSize, setInnerPageSize] = useDefaultValue(
       pageSize,
       props.defaultPageSize,
-      props.onPageSizeChange,
+      onPageSizeChange,
       'pageSize',
     );
 
@@ -81,6 +81,7 @@ export default defineComponent({
     );
 
     const jumpIndex = ref(innerCurrent.value);
+    const lastEnterJumpTarget = ref<number>();
 
     const isFolded = computed(() => pageCount.value > props.maxPageBtn);
 
@@ -155,6 +156,10 @@ export default defineComponent({
         toPageCurrent = pageCount.value;
       }
 
+      if (toPageCurrent === innerCurrent.value) {
+        return;
+      }
+
       pageInfo = pageInfo || {
         current: toPageCurrent,
         previous: innerCurrent.value,
@@ -175,7 +180,7 @@ export default defineComponent({
       pageChangeMap[type]();
     };
 
-    const onSelectorChange = (val: string | number) => {
+    const onSelectorChange: TdSelectProps['onChange'] = (val) => {
       if (props.disabled) return;
 
       const pageSize = Number(val);
@@ -211,11 +216,32 @@ export default defineComponent({
       });
     };
 
-    const onJumperChange = (val: number) => {
+    const getJumperTarget = (val: string | number) => {
       const currentIndex = Math.trunc(+val);
-      if (isNaN(currentIndex)) return;
+      if (isNaN(currentIndex)) return undefined;
+      return Math.min(Math.max(currentIndex, min), pageCount.value);
+    };
+
+    const onJumperChange = (val: string | number) => {
+      const currentIndex = getJumperTarget(val);
+      if (currentIndex === undefined) return;
       jumpIndex.value = currentIndex;
       toPage(currentIndex);
+    };
+
+    const onJumperEnter = (val: string | number) => {
+      lastEnterJumpTarget.value = getJumperTarget(val);
+      onJumperChange(val);
+    };
+
+    const onJumperBlur = (val: string | number) => {
+      const currentIndex = getJumperTarget(val);
+      if (currentIndex === lastEnterJumpTarget.value) {
+        lastEnterJumpTarget.value = undefined;
+        return;
+      }
+      lastEnterJumpTarget.value = undefined;
+      onJumperChange(val);
     };
 
     return () => {
@@ -229,8 +255,8 @@ export default defineComponent({
             <TInputNumber
               class={CLASS_MAP.jumperInputClass.value}
               v-model={jumpIndex.value}
-              onBlur={onJumperChange}
-              onEnter={onJumperChange}
+              onBlur={onJumperBlur}
+              onEnter={onJumperEnter}
               max={pageCount.value}
               min={min}
               size={size}
